@@ -15,6 +15,8 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import tempfile
 import threading
 import tarfile
+import urllib.request
+import urllib.error
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -79,6 +81,31 @@ Categories=Network;
     shortcut.chmod(0o755)
     return shortcut
 
+def github_repository_info(value):
+    value = value.strip().rstrip("/")
+    match = re.match(r"^(?:https?://github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?$", value)
+    if not match:
+        raise ValueError("Entre un lien GitHub valide, par exemple https://github.com/proprietaire/projet")
+    owner, repository = match.groups()
+    api_url = f"https://api.github.com/repos/{owner}/{repository}"
+    request = urllib.request.Request(api_url, headers={"User-Agent": "Raspberry-Store"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    branch = data.get("default_branch", "main")
+    commit_url = f"{api_url}/commits/{branch}"
+    request = urllib.request.Request(commit_url, headers={"User-Agent": "Raspberry-Store"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        commit = json.loads(response.read().decode("utf-8"))
+    return {"github_repo": f"{owner}/{repository}", "branch": branch,
+            "commit": commit.get("sha", "")}
+
+
+def latest_github_commit(repository, branch):
+    url = f"https://api.github.com/repos/{repository}/commits/{branch}"
+    request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.loads(response.read().decode("utf-8")).get("sha", "")
+
 
 class RaspberryStore:
     def __init__(self, root):
@@ -106,9 +133,12 @@ class RaspberryStore:
         self.tabs.pack(fill="both", expand=True, padx=18, pady=18)
         self.install_tab = tk.Frame(self.tabs, bg="white")
         self.icons_tab = tk.Frame(self.tabs, bg="white")
+        self.updates_tab = tk.Frame(self.tabs, bg="white")
         self.tabs.add(self.install_tab, text="  Installer  ")
+        self.tabs.add(self.updates_tab, text="  Mises à jour  ")
         self.tabs.add(self.icons_tab, text="  Gérer les icônes  ")
         self.build_install_tab()
+        self.build_updates_tab()
         self.build_icons_tab()
 
     def title(self, parent, text):
@@ -155,6 +185,20 @@ class RaspberryStore:
             return
         name = name.strip()
 
+        github_info = None
+        if suffix == ".zip":
+            repository_url = simpledialog.askstring(
+                "Mises à jour GitHub",
+                "Lien du dépôt GitHub de cette application (facultatif) :\\n"
+                "Exemple : https://github.com/proprietaire/projet")
+            if repository_url and repository_url.strip():
+                try:
+                    github_info = github_repository_info(repository_url)
+                except Exception as error:
+                    messagebox.showwarning(
+                        "Suivi des mises à jour impossible",
+                        "Le dépôt GitHub n'a pas pu être reconnu :\\n" + str(error) +
+                        "\\n\\nL'application sera installée sans suivi des mises à jour.")
         try:
             if suffix == ".deb":
                 self.install_deb(source, name)
@@ -167,7 +211,7 @@ class RaspberryStore:
             elif suffix == ".sh":
                 self.install_shell_script(source, name)
             elif suffix == ".zip":
-                self.install_zip_archive(source, name)
+                self.install_zip_archive(source, name, github_info=github_info)
             elif compound.endswith((".tar.gz", ".tgz", ".tar.xz", ".txz")):
                 self.extract_tar_archive(source, name)
             elif suffix in (".exe", ".msi", ".dmg", ".rpm"):
@@ -282,7 +326,7 @@ Categories=Utility;
             "Son raccourci ouvrira un terminal pour le lancer. "
             "N'exécute que des scripts dont tu comprends la provenance.")
 
-    def install_zip_archive(self, source, name):
+    def install_zip_archive(self, source, name, github_info=None, quiet=False):
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
         try:
@@ -348,18 +392,22 @@ Categories=Utility;
                             shutil.copyfileobj(input_file, output_file)
 
             (destination / "lancer.py").write_text(launcher_code(), encoding="utf-8")
+            metadata = {"name": name, "id": app_id}
+            if github_info:
+                metadata.update(github_info)
             (destination / "application.json").write_text(
-                json.dumps({"name": name, "id": app_id}, ensure_ascii=False, indent=2),
-                encoding="utf-8")
+                json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
             desktop_shortcut(name, destination, app_id)
             self.install_status.config(text="Application web installée : " + name,
                                        fg="#16833b")
-            messagebox.showinfo(
-                "Raspberry Store",
-                name + " a été installée !\\n"
-                "Le fichier index.html a été trouvé automatiquement, même dans un sous-dossier.\\n"
-                "Son raccourci est sur le bureau.")
+            if not quiet:
+                messagebox.showinfo(
+                    "Raspberry Store",
+                    name + " a été installée !\\n"
+                    "Le fichier index.html a été trouvé automatiquement, même dans un sous-dossier.\\n"
+                    "Son raccourci est sur le bureau.")
             self.refresh_icons()
+            return app_id
         except Exception:
             shutil.rmtree(destination, ignore_errors=True)
             raise
@@ -427,6 +475,132 @@ Categories=Utility;
                 "\n\nLe format DMG est destiné à macOS et n'est pas installable sur Raspberry Pi OS.")
         self.install_status.config(text="Fichier conservé : " + name, fg="#777777")
         messagebox.showinfo("Format non installable ici", detail)
+
+    def build_updates_tab(self):
+        p = self.updates_tab
+        self.title(p, "Mises à jour disponibles")
+        tk.Label(
+            p, text="Vérifie les nouvelles versions des applications liées à GitHub.",
+            bg="white", fg="#555555", font=("Arial", 10)).pack(pady=5)
+        self.update_list = tk.Listbox(
+            p, height=12, font=("Arial", 10), selectmode=tk.SINGLE,
+            exportselection=False, relief="solid", bd=1)
+        self.update_list.pack(fill="both", expand=True, padx=25, pady=12)
+        buttons = tk.Frame(p, bg="white")
+        buttons.pack(pady=10)
+        tk.Button(
+            buttons, text="Vérifier les mises à jour", command=self.check_updates,
+            bg="#e52535", fg="white", relief="flat",
+            font=("Arial", 10, "bold"), padx=14, pady=10).pack(side="left", padx=5)
+        tk.Button(
+            buttons, text="Mettre à jour la sélection", command=self.update_selected,
+            font=("Arial", 10), padx=12, pady=10).pack(side="left", padx=5)
+        self.update_status = tk.Label(
+            p, text="Ajoute le lien GitHub lors de l'installation d'un ZIP pour activer le suivi.",
+            bg="white", fg="#777777", font=("Arial", 9), wraplength=560)
+        self.update_status.pack(pady=(0, 12))
+        self.update_entries = []
+
+    def check_updates(self):
+        self.update_list.delete(0, tk.END)
+        self.update_entries = []
+        tracked = []
+        for folder in APPS.iterdir():
+            metadata_file = folder / "application.json"
+            if not folder.is_dir() or not metadata_file.exists():
+                continue
+            try:
+                metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+                if metadata.get("github_repo") and metadata.get("branch"):
+                    tracked.append((folder, metadata))
+            except Exception:
+                continue
+
+        if not tracked:
+            self.update_list.insert(tk.END, "Aucune application suivie.")
+            self.update_status.config(
+                text="Lors de l'installation d'un ZIP, indique son lien GitHub pour activer le suivi.")
+            return
+
+        self.update_status.config(text="Vérification auprès de GitHub…")
+        self.root.update_idletasks()
+        errors = 0
+        for folder, metadata in tracked:
+            name = metadata.get("name", folder.name)
+            try:
+                latest = latest_github_commit(metadata["github_repo"], metadata["branch"])
+                installed = metadata.get("commit", "")
+                if latest and latest != installed:
+                    self.update_entries.append((folder, metadata, latest))
+                    self.update_list.insert(
+                        tk.END, f"MISE À JOUR  •  {name}  ({metadata['github_repo']})")
+            except Exception:
+                errors += 1
+        if not self.update_entries:
+            self.update_list.insert(tk.END, "Tout est à jour !" if not errors
+                                    else "Aucune mise à jour confirmée.")
+        self.update_status.config(
+            text=f"{len(self.update_entries)} mise(s) à jour disponible(s)."
+            + (f" {errors} dépôt(s) inaccessible(s)." if errors else ""))
+
+    def update_selected(self):
+        selection = self.update_list.curselection()
+        if not selection or selection[0] >= len(self.update_entries):
+            messagebox.showinfo("Raspberry Store", "Sélectionne une mise à jour disponible.")
+            return
+        old_folder, metadata, latest = self.update_entries[selection[0]]
+        name = metadata.get("name", old_folder.name)
+        if not messagebox.askyesno(
+                "Confirmer la mise à jour",
+                f"Mettre à jour {name} depuis GitHub ?\\n"
+                "Les fichiers de cette application seront remplacés par la version du dépôt."):
+            return
+
+        old_id = metadata.get("id", old_folder.name)
+        old_shortcut = DESKTOP / f"Raspberry-Store-{old_id}.desktop"
+        old_shortcut_content = ""
+        if old_shortcut.exists():
+            old_shortcut_content = old_shortcut.read_text(encoding="utf-8")
+        archive_url = (
+            f"https://codeload.github.com/{metadata['github_repo']}/zip/refs/heads/"
+            f"{metadata['branch']}")
+        temp_path = None
+        try:
+            request = urllib.request.Request(
+                archive_url, headers={"User-Agent": "Raspberry-Store"})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                data = response.read()
+            with tempfile.NamedTemporaryFile(
+                    prefix="raspberry-store-update-", suffix=".zip", delete=False) as temp:
+                temp.write(data)
+                temp_path = Path(temp.name)
+
+            new_metadata = dict(metadata)
+            new_metadata["commit"] = latest
+            new_id = self.install_zip_archive(
+                temp_path, name, github_info=new_metadata, quiet=True)
+            new_folder = APPS / new_id
+            new_shortcut = DESKTOP / f"Raspberry-Store-{new_id}.desktop"
+            if old_shortcut_content and new_shortcut.exists():
+                old_icon = re.search(r"^Icon=(.*)$", old_shortcut_content, re.M)
+                if old_icon:
+                    new_content = new_shortcut.read_text(encoding="utf-8")
+                    new_content = re.sub(
+                        r"^Icon=.*$", lambda _: old_icon.group(0),
+                        new_content, count=1, flags=re.M)
+                    new_shortcut.write_text(new_content, encoding="utf-8")
+                    new_shortcut.chmod(0o755)
+            shutil.rmtree(old_folder, ignore_errors=True)
+            if old_shortcut.exists():
+                old_shortcut.unlink()
+            messagebox.showinfo("Raspberry Store", name + " a été mise à jour !")
+            self.check_updates()
+            self.refresh_icons()
+        except Exception as error:
+            messagebox.showerror("Mise à jour impossible", str(error))
+        finally:
+            if temp_path:
+                temp_path.unlink(missing_ok=True)
 
     def build_icons_tab(self):
         p = self.icons_tab
