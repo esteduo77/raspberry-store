@@ -36,18 +36,18 @@ sudo apt update
 sudo apt install python3-tk chromium
 \`\`\`
 
-## Installation
+## Installation rapide
 
-\`\`\`bash
-chmod +x install.sh
-./install.sh
-\`\`\`
+Sur Raspberry Pi OS, ouvre un terminal et colle cette commande :
 
-Lancement direct :
+```bash
+curl -fsSL https://raw.githubusercontent.com/esteduo77/raspberry-store/main/install.sh | bash
+```
 
-\`\`\`bash
-python3 main.py
-\`\`\`
+Le script télécharge la dernière version de `main.py` depuis ce dépôt et crée un raccourci Raspberry Store sur le bureau. Il ne lance pas automatiquement les applications importées.
+
+Pour examiner le script avant de l'exécuter, ouvre :
+https://github.com/esteduo77/raspberry-store/blob/main/install.sh
 
 ## Sécurité
 
