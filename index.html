@@ -40,7 +40,7 @@
       <h1>Toutes vos applications, au même endroit.</h1>
       <p class="lead">Raspberry Store vous aide à installer et organiser vos applications sur votre Raspberry Pi, simplement.</p>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/esteduo77/raspberry-store/archive/refs/heads/main.zip">Télécharger Raspberry Store (.zip)</a>
+        <a class="btn primary" href="#installation">Installer Raspberry Store</a>
         <a class="btn secondary" href="https://github.com/esteduo77/raspberry-store">Code source sur GitHub</a>
       </div>
       <p class="note">Projet gratuit et open source · Compatible Raspberry Pi OS avec environnement de bureau</p>
@@ -55,25 +55,49 @@
       <article class="card"><div class="ico">🧩</div><h3>Évolutif</h3><p>De nouveaux formats et outils de gestion sont prévus dans les prochaines versions.</p></article>
     </div>
   </section>
-  <section class="wrap">
-    <h2 class="section-title">Installation</h2>
-    <p class="section-lead">Sur votre Raspberry Pi, ouvrez le terminal et exécutez ces commandes :</p>
-    <div class="steps">
-      <div class="step"><b>1. Télécharger le projet</b>Récupérez l'archive ZIP avec le bouton en haut de cette page.</div>
-      <div class="step"><b>2. Extraire l'archive</b>Ouvrez le dossier extrait dans le gestionnaire de fichiers.</div>
-      <div class="step"><b>3. Lancer l'installation</b>Ouvrez un terminal dans le dossier du projet et exécutez :</div>
+  <section class="wrap" id="installation">
+    <h2 class="section-title">Installer en une seule commande</h2>
+    <p class="section-lead">Sur votre Raspberry Pi, ouvrez le Terminal, copiez cette commande et collez-la. Elle télécharge et installe automatiquement la dernière version de Raspberry Store.</p>
+    <div style="max-width:760px;margin:0 auto;background:#20232b;color:#fff;padding:24px;border-radius:18px">
+      <div style="font-weight:750;margin-bottom:12px">Commande d'installation</div>
+      <code id="install-command" class="darkcode" style="max-width:none;margin:0;background:#11151c;color:#fff">curl -fsSL https://raw.githubusercontent.com/esteduo77/raspberry-store/main/install.sh | bash</code>
+      <button class="btn primary" id="copy-command" type="button" style="margin-top:14px;cursor:pointer">Copier la commande</button>
+      <p id="copy-status" role="status" aria-live="polite" style="min-height:1.5em;margin:10px 0 0;color:#e5e7eb">Cliquez sur le bouton, puis collez la commande dans le Terminal.</p>
     </div>
-    <code class="darkcode">chmod +x install.sh
-./install.sh</code>
+    <div class="steps" style="margin-top:28px">
+      <div class="step"><b>1. Ouvrir le Terminal</b>Sur votre Raspberry Pi, ouvrez l'application Terminal.</div>
+      <div class="step"><b>2. Coller la commande</b>Utilisez le bouton « Copier la commande », puis collez-la dans le Terminal.</div>
+      <div class="step"><b>3. Valider</b>Appuyez sur Entrée et attendez la fin de l'installation. Une icône Raspberry Store sera créée sur le bureau.</div>
+    </div>
+    <p class="note" style="text-align:center">La commande télécharge le script d'installation depuis le dépôt officiel GitHub du projet. Consultez le code source avant de l'exécuter si vous souhaitez vérifier son contenu.</p>
   </section>
+
   <section class="wrap">
     <div class="download">
       <h2>Prêt à essayer Raspberry Store ?</h2>
-      <p>Téléchargez le code source et découvrez le projet.</p>
-      <a class="btn primary" href="https://github.com/esteduo77/raspberry-store/archive/refs/heads/main.zip">Télécharger gratuitement</a>
+      <p>Installez la dernière version directement depuis votre Raspberry Pi.</p>
+      <a class="btn primary" href="#installation">Voir la commande d’installation</a>
     </div>
   </section>
 </main>
 <footer><div class="wrap foot"><span>© 2026 Raspberry Store</span><span><a href="https://github.com/esteduo77/raspberry-store">GitHub</a> · Projet communautaire indépendant</span></div></footer>
+  <script>
+    const copyButton = document.getElementById("copy-command");
+    const commandElement = document.getElementById("install-command");
+    const copyStatus = document.getElementById("copy-status");
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(commandElement.textContent.trim());
+        copyStatus.textContent = "Commande copiée ! Collez-la maintenant dans le Terminal.";
+      } catch (error) {
+        const range = document.createRange();
+        range.selectNodeContents(commandElement);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copyStatus.textContent = "Sélectionnez la commande, puis copiez-la avec Ctrl+C.";
+      }
+    });
+  </script>
 </body>
 </html>
