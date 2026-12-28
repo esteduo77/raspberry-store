@@ -83,7 +83,7 @@ Categories=Network;
 
 def github_repository_info(value):
     value = value.strip().rstrip("/")
-    match = re.match(r"^(?:https?://github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?$", value)
+    match = re.match(r"^(?:https?://github\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?$", value)
     if not match:
         raise ValueError("Entre un lien GitHub valide, par exemple https://github.com/proprietaire/projet")
     owner, repository = match.groups()
@@ -392,9 +392,9 @@ Categories=Utility;
                             shutil.copyfileobj(input_file, output_file)
 
             (destination / "lancer.py").write_text(launcher_code(), encoding="utf-8")
-            metadata = {"name": name, "id": app_id}
-            if github_info:
-                metadata.update(github_info)
+            metadata = dict(github_info or {})
+            metadata["name"] = name
+            metadata["id"] = app_id
             (destination / "application.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
             desktop_shortcut(name, destination, app_id)
