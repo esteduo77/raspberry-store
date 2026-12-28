@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO_RAW="https://raw.githubusercontent.com/esteduo77/raspberry-store/main"
 APP_DIR="$HOME/Raspberry-Store"
 mkdir -p "$APP_DIR"
-cp "$(dirname "$0")/main.py" "$APP_DIR/main.py"
+
+echo "Téléchargement de Raspberry Store..."
+if command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 "$REPO_RAW/main.py" -o "$APP_DIR/main.py.tmp"
+elif command -v wget >/dev/null 2>&1; then
+  wget -O "$APP_DIR/main.py.tmp" "$REPO_RAW/main.py"
+else
+  echo "Erreur : installe curl ou wget, puis relance cette commande."
+  exit 1
+fi
+
+mv "$APP_DIR/main.py.tmp" "$APP_DIR/main.py"
 chmod +x "$APP_DIR/main.py"
 
 DESKTOP_DIR="$HOME/Desktop"
@@ -16,7 +28,7 @@ cat > "$DESKTOP_DIR/Raspberry Store.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Raspberry Store
-Comment=Installer et gérer des applications web
+Comment=Installer et gérer des applications
 Exec=python3 "$APP_DIR/main.py"
 Icon=applications-other
 Terminal=false
@@ -24,5 +36,7 @@ Categories=Utility;
 EOF
 chmod +x "$DESKTOP_DIR/Raspberry Store.desktop"
 
-echo "Raspberry Store est installé."
-echo "Lance-le depuis le bureau ou avec : python3 \"$APP_DIR/main.py\""
+echo
+echo "Raspberry Store est installé !"
+echo "Tu peux le lancer depuis l'icône sur le bureau."
+echo "Ou avec : python3 \"$APP_DIR/main.py\""
