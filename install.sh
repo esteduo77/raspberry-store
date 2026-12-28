@@ -5,6 +5,13 @@ REPO_RAW="https://raw.githubusercontent.com/esteduo77/raspberry-store/main"
 APP_DIR="$HOME/Raspberry-Store"
 mkdir -p "$APP_DIR"
 
+echo "Vérification du composant de fenêtre des applications..."
+if ! python3 -c "import webview" >/dev/null 2>&1; then
+  echo "Installation de python3-webview (moteur de fenêtre intégré)..."
+  sudo apt update
+  sudo apt install -y python3-webview
+fi
+
 echo "Téléchargement de Raspberry Store..."
 if command -v curl >/dev/null 2>&1; then
   curl -fL --retry 3 "$REPO_RAW/main.py" -o "$APP_DIR/main.py.tmp"
