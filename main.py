@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import tempfile
 import threading
+import tarfile
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -117,11 +118,11 @@ class RaspberryStore:
     def build_install_tab(self):
         p = self.install_tab
         self.title(p, "Installer une application")
-        tk.Label(p, text="Installe une application web depuis un fichier ZIP.",
+        tk.Label(p, text="Installe différents formats d'applications.",
                  bg="white", fg="#555555", font=("Arial", 11)).pack(pady=5)
-        tk.Label(p, text="Le fichier ZIP doit contenir index.html à sa racine.",
+        tk.Label(p, text="ZIP, DEB, AppImage, Flatpak, Python, scripts et archives.",
                  bg="white", fg="#777777", font=("Arial", 9)).pack(pady=5)
-        tk.Button(p, text="＋  Choisir un fichier ZIP", command=self.install_zip,
+        tk.Button(p, text="＋  Choisir un fichier", command=self.install_file,
                   bg="#e52535", fg="white", activebackground="#c91d2b",
                   font=("Arial", 13, "bold"), relief="flat",
                   padx=20, pady=13).pack(pady=25)
@@ -131,39 +132,174 @@ class RaspberryStore:
         tk.Label(p, text="Les applications installées apparaîtront sur ton bureau.",
                  bg="white", fg="#777777", font=("Arial", 9)).pack(side="bottom", pady=20)
 
-    def install_zip(self):
+    def install_file(self):
         filename = filedialog.askopenfilename(
-            title="Choisir une application ZIP",
-            filetypes=[("Fichiers ZIP", "*.zip")])
+            title="Choisir un fichier d'application",
+            filetypes=[
+                ("Applications et archives",
+                 "*.zip *.deb *.AppImage *.appimage *.flatpak *.flatpakref "
+                 "*.py *.sh *.tar.gz *.tgz *.tar.xz *.txz *.exe *.msi *.rpm *.dmg"),
+                ("Tous les fichiers", "*.*")
+            ])
         if not filename:
             return
-        name = simpledialog.askstring("Nom de l'application",
-                                      "Comment veux-tu appeler cette application ?")
+
+        source = Path(filename)
+        suffix = source.suffix.lower()
+        compound = source.name.lower()
+        name = simpledialog.askstring(
+            "Nom de l'application",
+            "Comment veux-tu appeler cette application ?",
+            initialvalue=source.name.split(".")[0])
         if not name or not name.strip():
             return
         name = name.strip()
-        zip_path = Path(filename)
-        app_id = uuid.uuid4().hex[:12]
-        destination = APPS / app_id
 
         try:
-            with zipfile.ZipFile(zip_path, "r") as archive:
+            if suffix == ".deb":
+                self.install_deb(source, name)
+            elif suffix in (".appimage",):
+                self.install_appimage(source, name)
+            elif suffix in (".flatpak", ".flatpakref"):
+                self.install_flatpak(source, name)
+            elif suffix == ".py":
+                self.install_python(source, name)
+            elif suffix == ".sh":
+                self.install_shell_script(source, name)
+            elif suffix == ".zip":
+                self.install_zip_archive(source, name)
+            elif compound.endswith((".tar.gz", ".tgz", ".tar.xz", ".txz")):
+                self.extract_tar_archive(source, name)
+            elif suffix in (".exe", ".msi", ".dmg", ".rpm"):
+                self.store_incompatible_file(source, name)
+            else:
+                messagebox.showwarning("Format non pris en charge",
+                                       "Ce type de fichier n'est pas encore pris en charge.")
+        except Exception as error:
+            messagebox.showerror("Erreur", str(error))
+            self.install_status.config(text="Opération échouée", fg="#e52535")
+
+    def create_file_shortcut(self, name, app_folder, app_id, command,
+                             icon="applications-internet", terminal=False):
+        shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
+        content = f'''[Desktop Entry]
+Type=Application
+Name={name}
+Exec={command}
+Icon={icon}
+Terminal={"true" if terminal else "false"}
+Categories=Utility;
+'''
+        shortcut.write_text(content, encoding="utf-8")
+        shortcut.chmod(0o755)
+        return shortcut
+
+    def install_deb(self, source, name):
+        if not shutil.which("pkexec") or not shutil.which("apt"):
+            messagebox.showinfo(
+                "Paquet DEB",
+                "Pour installer ce paquet, ouvre un terminal et exécute :\n"
+                f"sudo apt install ./{source.name}\n\n"
+                "Place d'abord le fichier dans le dossier courant.")
+            return
+        if not messagebox.askyesno(
+                "Confirmer l'installation",
+                "Un paquet DEB peut modifier le système. "
+                "N'installe que des fichiers provenant d'une source fiable.\n\n"
+                "Continuer ?"):
+            return
+        result = subprocess.run(
+            ["pkexec", "apt", "install", "-y", str(source)],
+            check=False)
+        if result.returncode == 0:
+            self.install_status.config(text="Paquet installé : " + name, fg="#16833b")
+            messagebox.showinfo("Raspberry Store", name + " a été installé.")
+        else:
+            raise RuntimeError("L'installation du paquet DEB a échoué ou a été annulée.")
+
+    def install_appimage(self, source, name):
+        app_id = uuid.uuid4().hex[:12]
+        destination = APPS / app_id
+        destination.mkdir(parents=True)
+        target = destination / source.name
+        shutil.copy2(source, target)
+        target.chmod(target.stat().st_mode | 0o111)
+        command = f'"{target}"'
+        self.create_file_shortcut(name, destination, app_id, command)
+        self.install_status.config(text="AppImage ajouté : " + name, fg="#16833b")
+        messagebox.showinfo(
+            "Raspberry Store",
+            "Le fichier AppImage est prêt.\n"
+            "Il doit être compatible avec l'architecture et le système du Raspberry Pi "
+            "pour fonctionner.")
+
+    def install_flatpak(self, source, name):
+        if not shutil.which("flatpak"):
+            raise RuntimeError(
+                "Flatpak n'est pas installé. Il faut d'abord installer et configurer Flatpak.")
+        if not messagebox.askyesno(
+                "Confirmer l'installation",
+                "Flatpak peut télécharger et installer un logiciel. "
+                "Vérifie que la source est fiable.\n\nContinuer ?"):
+            return
+        result = subprocess.run(
+            ["flatpak", "install", "--user", "-y", str(source)],
+            check=False)
+        if result.returncode != 0:
+            raise RuntimeError("L'installation Flatpak a échoué.")
+        self.install_status.config(text="Application Flatpak installée : " + name,
+                                   fg="#16833b")
+        messagebox.showinfo("Raspberry Store", name + " a été installé.")
+
+    def install_python(self, source, name):
+        app_id = uuid.uuid4().hex[:12]
+        destination = APPS / app_id
+        destination.mkdir(parents=True)
+        target = destination / source.name
+        shutil.copy2(source, target)
+        self.create_file_shortcut(
+            name, destination, app_id, f'python3 "{target}"',
+            icon="applications-python", terminal=True)
+        self.install_status.config(text="Application Python ajoutée : " + name,
+                                   fg="#16833b")
+        messagebox.showinfo(
+            "Raspberry Store",
+            "Le raccourci a été créé. Le programme Python s'ouvrira dans un terminal.")
+
+    def install_shell_script(self, source, name):
+        app_id = uuid.uuid4().hex[:12]
+        destination = APPS / app_id
+        destination.mkdir(parents=True)
+        target = destination / source.name
+        shutil.copy2(source, target)
+        self.create_file_shortcut(
+            name, destination, app_id, f'x-terminal-emulator -e bash "{target}"',
+            icon="utilities-terminal", terminal=False)
+        self.install_status.config(text="Script ajouté : " + name, fg="#16833b")
+        messagebox.showwarning(
+            "Script ajouté",
+            "Le script n'a pas été exécuté pendant l'installation.\n"
+            "Son raccourci ouvrira un terminal pour le lancer. "
+            "N'exécute que des scripts dont tu comprends la provenance.")
+
+    def install_zip_archive(self, source, name):
+        app_id = uuid.uuid4().hex[:12]
+        destination = APPS / app_id
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
                 files = archive.infolist()
                 if len(files) > 10000:
                     raise ValueError("Le ZIP contient trop de fichiers.")
                 if sum(item.file_size for item in files) > 500 * 1024 * 1024:
                     raise ValueError("Le ZIP dépasse la limite de 500 Mo.")
-
                 safe_files = []
                 for item in files:
                     path = PurePosixPath(item.filename)
                     if path.is_absolute() or ".." in path.parts or item.filename.startswith(("/", "\\\\")):
                         raise ValueError("Le ZIP contient un chemin interdit.")
                     safe_files.append(item)
-
                 if not any(item.filename.rstrip("/") == "index.html" for item in safe_files):
                     raise ValueError("Le ZIP doit contenir index.html à sa racine.")
-
                 destination.mkdir(parents=True)
                 for item in safe_files:
                     target = destination.joinpath(*PurePosixPath(item.filename).parts)
@@ -173,22 +309,86 @@ class RaspberryStore:
                         target.mkdir(parents=True, exist_ok=True)
                     else:
                         target.parent.mkdir(parents=True, exist_ok=True)
-                        with archive.open(item) as source, target.open("wb") as output:
-                            shutil.copyfileobj(source, output)
-
+                        with archive.open(item) as input_file, target.open("wb") as output_file:
+                            shutil.copyfileobj(input_file, output_file)
             (destination / "lancer.py").write_text(launcher_code(), encoding="utf-8")
             (destination / "application.json").write_text(
                 json.dumps({"name": name, "id": app_id}, ensure_ascii=False, indent=2),
                 encoding="utf-8")
             desktop_shortcut(name, destination, app_id)
-            self.install_status.config(text="Application installée : " + name, fg="#16833b")
-            messagebox.showinfo("Raspberry Store",
-                                name + " a été installée !\\nSon raccourci est sur le bureau.")
+            self.install_status.config(text="Application web installée : " + name,
+                                       fg="#16833b")
+            messagebox.showinfo(
+                "Raspberry Store",
+                name + " a été installée !\nSon raccourci est sur le bureau.")
             self.refresh_icons()
-        except Exception as error:
+        except Exception:
             shutil.rmtree(destination, ignore_errors=True)
-            messagebox.showerror("Erreur d'installation", str(error))
-            self.install_status.config(text="Installation échouée", fg="#e52535")
+            raise
+
+    def extract_tar_archive(self, source, name):
+        app_id = uuid.uuid4().hex[:12]
+        destination = APPS / app_id
+        destination.mkdir(parents=True)
+        try:
+            with tarfile.open(source, "r:*") as archive:
+                members = archive.getmembers()
+                if len(members) > 10000:
+                    raise ValueError("L'archive contient trop de fichiers.")
+                if sum(member.size for member in members if member.isfile()) > 500 * 1024 * 1024:
+                    raise ValueError("L'archive dépasse la limite de 500 Mo.")
+                for member in members:
+                    path = PurePosixPath(member.name)
+                    if path.is_absolute() or ".." in path.parts:
+                        raise ValueError("L'archive contient un chemin interdit.")
+                    if not (member.isfile() or member.isdir()):
+                        raise ValueError("L'archive contient un lien ou un type de fichier interdit.")
+                    target = destination.joinpath(*path.parts)
+                    if not target.resolve().is_relative_to(destination.resolve()):
+                        raise ValueError("Chemin de fichier invalide.")
+                    if member.isdir():
+                        target.mkdir(parents=True, exist_ok=True)
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        extracted = archive.extractfile(member)
+                        if extracted is not None:
+                            with extracted, target.open("wb") as output_file:
+                                shutil.copyfileobj(extracted, output_file)
+            self.install_status.config(text="Archive extraite : " + name, fg="#16833b")
+            messagebox.showinfo(
+                "Archive extraite",
+                "Les fichiers ont été extraits dans :\n" + str(destination) +
+                "\n\nL'archive n'a pas été exécutée automatiquement.")
+            if shutil.which("xdg-open"):
+                subprocess.Popen(["xdg-open", str(destination)])
+        except Exception:
+            shutil.rmtree(destination, ignore_errors=True)
+            raise
+
+    def store_incompatible_file(self, source, name):
+        windows_or_other = source.suffix.lower() in (".exe", ".msi")
+        app_id = uuid.uuid4().hex[:12]
+        destination = BASE / "fichiers-non-compatibles"
+        destination.mkdir(parents=True, exist_ok=True)
+        target = destination / source.name
+        if target.exists():
+            target = destination / (app_id + "-" + source.name)
+        shutil.copy2(source, target)
+        if windows_or_other:
+            detail = (
+                "Ce fichier Windows a été conservé dans :\n" + str(target) +
+                "\n\nLes fichiers EXE et MSI ne s'exécutent pas directement sur Raspberry Pi OS. "
+                "Raspberry Store ne les lancera pas.")
+        elif source.suffix.lower() == ".rpm":
+            detail = (
+                "Ce paquet RPM a été conservé dans :\n" + str(target) +
+                "\n\nRaspberry Pi OS utilise principalement les paquets DEB, pas RPM.")
+        else:
+            detail = (
+                "Ce fichier DMG a été conservé dans :\n" + str(target) +
+                "\n\nLe format DMG est destiné à macOS et n'est pas installable sur Raspberry Pi OS.")
+        self.install_status.config(text="Fichier conservé : " + name, fg="#777777")
+        messagebox.showinfo("Format non installable ici", detail)
 
     def build_icons_tab(self):
         p = self.icons_tab
