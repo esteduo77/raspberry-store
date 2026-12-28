@@ -292,17 +292,52 @@ Categories=Utility;
                     raise ValueError("Le ZIP contient trop de fichiers.")
                 if sum(item.file_size for item in files) > 500 * 1024 * 1024:
                     raise ValueError("Le ZIP dépasse la limite de 500 Mo.")
+
+                # Vérifier tous les chemins avant de lire ou d'extraire le ZIP.
                 safe_files = []
+                index_candidates = []
                 for item in files:
                     path = PurePosixPath(item.filename)
-                    if path.is_absolute() or ".." in path.parts or item.filename.startswith(("/", "\\\\")):
+                    if (path.is_absolute() or ".." in path.parts
+                            or item.filename.startswith(("/", "\\\\"))):
                         raise ValueError("Le ZIP contient un chemin interdit.")
-                    safe_files.append(item)
-                if not any(item.filename.rstrip("/") == "index.html" for item in safe_files):
-                    raise ValueError("Le ZIP doit contenir index.html à sa racine.")
+                    safe_files.append((item, path))
+                    if not item.is_dir() and path.name.lower() == "index.html":
+                        index_candidates.append(path)
+
+                if not index_candidates:
+                    raise ValueError(
+                        "Aucun fichier index.html n'a été trouvé dans le ZIP. "
+                        "Vérifie que l'archive contient bien les fichiers du site.")
+
+                # Si plusieurs index.html existent, prendre celui situé le moins profondément.
+                min_depth = min(len(path.parts) for path in index_candidates)
+                best_candidates = [
+                    path for path in index_candidates if len(path.parts) == min_depth
+                ]
+                if len(best_candidates) != 1:
+                    raise ValueError(
+                        "Plusieurs fichiers index.html sont possibles. "
+                        "Prépare un ZIP ne contenant qu'une seule application web.")
+
+                # On extrait le contenu du dossier de l'index.html comme racine de l'application.
+                app_root = best_candidates[0].parent
                 destination.mkdir(parents=True)
-                for item in safe_files:
-                    target = destination.joinpath(*PurePosixPath(item.filename).parts)
+                for item, path in safe_files:
+                    if app_root.parts:
+                        if path == app_root:
+                            relative_path = PurePosixPath(".")
+                        elif path.parts[:len(app_root.parts)] == app_root.parts:
+                            relative_path = PurePosixPath(*path.parts[len(app_root.parts):])
+                        else:
+                            # Ignorer les fichiers placés à côté du dossier de l'application.
+                            continue
+                    else:
+                        relative_path = path
+
+                    if str(relative_path) in ("", "."):
+                        continue
+                    target = destination.joinpath(*relative_path.parts)
                     if not target.resolve().is_relative_to(destination.resolve()):
                         raise ValueError("Chemin de fichier invalide.")
                     if item.is_dir():
@@ -311,6 +346,7 @@ Categories=Utility;
                         target.parent.mkdir(parents=True, exist_ok=True)
                         with archive.open(item) as input_file, target.open("wb") as output_file:
                             shutil.copyfileobj(input_file, output_file)
+
             (destination / "lancer.py").write_text(launcher_code(), encoding="utf-8")
             (destination / "application.json").write_text(
                 json.dumps({"name": name, "id": app_id}, ensure_ascii=False, indent=2),
@@ -320,7 +356,9 @@ Categories=Utility;
                                        fg="#16833b")
             messagebox.showinfo(
                 "Raspberry Store",
-                name + " a été installée !\nSon raccourci est sur le bureau.")
+                name + " a été installée !\\n"
+                "Le fichier index.html a été trouvé automatiquement, même dans un sous-dossier.\\n"
+                "Son raccourci est sur le bureau.")
             self.refresh_icons()
         except Exception:
             shutil.rmtree(destination, ignore_errors=True)
