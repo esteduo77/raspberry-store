@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#d92332">
+  <meta name="description" content="Raspberry Store : découvrez, installez et gérez vos applications sur Raspberry Pi OS.">
+  <title>Raspberry Store — La boutique de votre Raspberry Pi</title>
+  <style>
+    :root{color-scheme:light;--red:#d92332;--dark:#20232b;--muted:#687080;--line:#e8eaf0;--bg:#fff}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--dark);background:var(--bg);line-height:1.6}
+    a{color:inherit}.wrap{width:min(1080px,92%);margin:auto}.nav{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:850;font-size:1.25rem;text-decoration:none}.logo{width:42px;height:42px;border-radius:13px;background:var(--red);color:white;display:grid;place-items:center;font-size:1.5rem;font-weight:900}
+    .nav a:last-child{font-weight:650;text-decoration:none}.hero{padding:86px 0 76px;text-align:center;background:linear-gradient(180deg,#fff7f7,#fff)}
+    .tag{display:inline-block;color:var(--red);background:#ffebed;border-radius:99px;padding:6px 13px;font-size:.88rem;font-weight:750}
+    h1{font-size:clamp(2.4rem,6vw,4.4rem);line-height:1.08;letter-spacing:-.045em;margin:22px auto 18px;max-width:850px}
+    .lead{max-width:680px;margin:0 auto;color:var(--muted);font-size:1.15rem}
+    .actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:30px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 21px;border-radius:12px;text-decoration:none;font-weight:750;border:1px solid var(--line)}
+    .primary{background:var(--red);color:#fff;border-color:var(--red)}.secondary{background:white}
+    .note{font-size:.9rem;color:var(--muted);margin-top:15px}
+    section{padding:62px 0}.section-title{text-align:center;font-size:2rem;letter-spacing:-.03em;margin:0 0 10px}.section-lead{text-align:center;color:var(--muted);margin:0 auto 30px;max-width:650px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.card{border:1px solid var(--line);border-radius:17px;padding:22px;background:#fff}.ico{font-size:1.7rem}.card h3{margin:9px 0 5px}.card p{margin:0;color:var(--muted)}
+    .steps{counter-reset:step;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}.step{border-top:3px solid var(--red);padding:17px 4px}.step b{display:block;margin-bottom:6px}
+    .download{background:#20232b;color:#fff;border-radius:22px;padding:38px;text-align:center}.download p{color:#d5d8e0}.download .btn{margin-top:12px}
+    footer{border-top:1px solid var(--line);padding:25px 0;color:var(--muted);font-size:.9rem}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+    code{background:#f2f3f6;padding:2px 6px;border-radius:5px;color:#333} .darkcode{display:block;white-space:pre-wrap;text-align:left;background:#11151c;color:#f1f3f6;padding:16px;border-radius:12px;max-width:620px;margin:18px auto 0;overflow-wrap:anywhere}
+    @media(max-width:600px){.hero{padding:60px 0}.download{padding:26px 18px}.nav{height:66px}}
+  </style>
+</head>
+<body>
+<header class="wrap nav">
+  <a class="brand" href="#"><span class="logo">R</span><span>Raspberry Store</span></a>
+  <a href="https://github.com/esteduo77/raspberry-store">Voir le projet GitHub ↗</a>
+</header>
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="tag">Pour Raspberry Pi OS</span>
+      <h1>Toutes vos applications, au même endroit.</h1>
+      <p class="lead">Raspberry Store vous aide à installer et organiser vos applications sur votre Raspberry Pi, simplement.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/esteduo77/raspberry-store/archive/refs/heads/main.zip">Télécharger Raspberry Store (.zip)</a>
+        <a class="btn secondary" href="https://github.com/esteduo77/raspberry-store">Code source sur GitHub</a>
+      </div>
+      <p class="note">Projet gratuit et open source · Compatible Raspberry Pi OS avec environnement de bureau</p>
+    </div>
+  </section>
+  <section class="wrap">
+    <h2 class="section-title">Ce que vous pouvez faire</h2>
+    <p class="section-lead">Une interface simple pour retrouver vos applications et vos raccourcis.</p>
+    <div class="grid">
+      <article class="card"><div class="ico">📦</div><h3>Installer des applications</h3><p>Importer une application web depuis une archive ZIP contenant un fichier index.html.</p></article>
+      <article class="card"><div class="ico">🖼️</div><h3>Gérer les icônes</h3><p>Personnaliser les icônes des raccourcis de vos applications.</p></article>
+      <article class="card"><div class="ico">🧩</div><h3>Évolutif</h3><p>De nouveaux formats et outils de gestion sont prévus dans les prochaines versions.</p></article>
+    </div>
+  </section>
+  <section class="wrap">
+    <h2 class="section-title">Installation</h2>
+    <p class="section-lead">Sur votre Raspberry Pi, ouvrez le terminal et exécutez ces commandes :</p>
+    <div class="steps">
+      <div class="step"><b>1. Télécharger le projet</b>Récupérez l'archive ZIP avec le bouton en haut de cette page.</div>
+      <div class="step"><b>2. Extraire l'archive</b>Ouvrez le dossier extrait dans le gestionnaire de fichiers.</div>
+      <div class="step"><b>3. Lancer l'installation</b>Ouvrez un terminal dans le dossier du projet et exécutez :</div>
+    </div>
+    <code class="darkcode">chmod +x install.sh
+./install.sh</code>
+  </section>
+  <section class="wrap">
+    <div class="download">
+      <h2>Prêt à essayer Raspberry Store ?</h2>
+      <p>Téléchargez le code source et découvrez le projet.</p>
+      <a class="btn primary" href="https://github.com/esteduo77/raspberry-store/archive/refs/heads/main.zip">Télécharger gratuitement</a>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap foot"><span>© 2026 Raspberry Store</span><span><a href="https://github.com/esteduo77/raspberry-store">GitHub</a> · Projet communautaire indépendant</span></div></footer>
+</body>
+</html>
