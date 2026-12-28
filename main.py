@@ -35,29 +35,40 @@ def launcher_code():
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
+import json
 import threading
-import subprocess
-import shutil
-import tempfile
+import tkinter as tk
+from tkinter import messagebox
 
 app = Path(__file__).resolve().parent
 
 def main():
-    chromium = shutil.which("chromium") or shutil.which("chromium-browser")
-    if not chromium:
-        raise RuntimeError("Chromium est introuvable. Installe-le avec Raspberry Pi OS.")
+    try:
+        import webview
+    except ImportError:
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror(
+            "Composant manquant",
+            "Le moteur de fenêtre d'application n'est pas installé.\\n"
+            "Relance l'installation de Raspberry Store pour installer python3-webview."
+        )
+        return
+
+    metadata_path = app / "application.json"
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        title = metadata.get("name", app.name)
+    except Exception:
+        title = app.name
+
     handler = partial(SimpleHTTPRequestHandler, directory=str(app))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        with tempfile.TemporaryDirectory(prefix="raspberry-store-") as profile:
-            subprocess.run([
-                chromium,
-                "--app=http://127.0.0.1:" + str(server.server_port),
-                "--user-data-dir=" + profile,
-                "--no-first-run",
-                "--no-default-browser-check"
-            ], check=False)
+        url = "http://127.0.0.1:" + str(server.server_port)
+        webview.create_window(title, url, width=1100, height=750, min_size=(640, 420))
+        webview.start()
     finally:
         server.shutdown()
         server.server_close()
@@ -65,7 +76,6 @@ def main():
 if __name__ == "__main__":
     main()
 '''
-
 
 def desktop_shortcut(name, app_folder, app_id):
     shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
@@ -140,6 +150,20 @@ class RaspberryStore:
         self.build_install_tab()
         self.build_updates_tab()
         self.build_icons_tab()
+        self.refresh_existing_web_launchers()
+
+
+    def refresh_existing_web_launchers(self):
+        # Met à jour les lanceurs des applications web déjà installées.
+        for folder in APPS.iterdir():
+            if not folder.is_dir():
+                continue
+            if (folder / "application.json").exists() and (folder / "lancer.py").exists():
+                try:
+                    (folder / "lancer.py").write_text(launcher_code(), encoding="utf-8")
+                    (folder / "lancer.py").chmod(0o755)
+                except OSError:
+                    pass
 
     def title(self, parent, text):
         tk.Label(parent, text=text, bg="white", fg="#222222",
