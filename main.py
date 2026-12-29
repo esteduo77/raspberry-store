@@ -78,6 +78,107 @@ if __name__ == "__main__":
     main()
 '''
 
+
+def scratch_link_manager_code():
+    return r'''#!/usr/bin/env python3
+from pathlib import Path
+import subprocess
+import tkinter as tk
+from tkinter import messagebox
+import webbrowser
+
+BASE = Path.home() / "Raspberry-Store"
+VENV = BASE / "pyscrlink-venv"
+COMMAND = VENV / "bin" / "scratch_link"
+LOG = BASE / "scratch-link.log"
+
+class ScratchLinkManager:
+    def __init__(self, root):
+        self.root = root
+        self.process = None
+        self.log_file = None
+        root.title("Scratch Link - Raspberry Store")
+        root.geometry("480x300")
+        root.resizable(False, False)
+        root.configure(bg="white")
+        tk.Label(root, text="Scratch Link", bg="white", fg="#e52535",
+                 font=("Arial", 23, "bold")).pack(pady=(22, 6))
+        tk.Label(root, text="Relie Scratch à certains appareils Bluetooth LE.",
+                 bg="white", fg="#555555", font=("Arial", 10)).pack(pady=4)
+        self.status = tk.Label(root, text="Service arrêté", bg="white",
+                               fg="#777777", font=("Arial", 11, "bold"))
+        self.status.pack(pady=14)
+        buttons = tk.Frame(root, bg="white")
+        buttons.pack(pady=6)
+        tk.Button(buttons, text="Démarrer", command=self.start,
+                  bg="#e52535", fg="white", relief="flat",
+                  font=("Arial", 11, "bold"), padx=18, pady=10).pack(side="left", padx=5)
+        tk.Button(buttons, text="Arrêter", command=self.stop,
+                  font=("Arial", 11), padx=18, pady=10).pack(side="left", padx=5)
+        tk.Button(root, text="Ouvrir Scratch", command=lambda: webbrowser.open(
+            "https://scratch.mit.edu/"), font=("Arial", 10)).pack(pady=7)
+        tk.Button(root, text="Afficher le journal", command=self.show_log,
+                  font=("Arial", 9)).pack(pady=3)
+        tk.Label(root, text="Démarre ce service avant d'ouvrir l'extension matérielle dans Scratch.",
+                 bg="white", fg="#777777", font=("Arial", 9),
+                 wraplength=430, justify="center").pack(pady=10)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def start(self):
+        if self.process and self.process.poll() is None:
+            self.status.config(text="Service déjà démarré", fg="#16833b")
+            return
+        if not COMMAND.exists():
+            messagebox.showerror("Installation incomplète",
+                                 "Le programme Scratch Link est introuvable. Réinstalle-le depuis Raspberry Store.")
+            return
+        try:
+            self.log_file = open(LOG, "a", encoding="utf-8")
+            self.process = subprocess.Popen([str(COMMAND)], stdout=self.log_file,
+                                             stderr=subprocess.STDOUT,
+                                             start_new_session=True)
+            self.root.after(1200, self.check_started)
+        except Exception as error:
+            messagebox.showerror("Démarrage impossible", str(error))
+
+    def check_started(self):
+        if self.process and self.process.poll() is None:
+            self.status.config(text="Service démarré", fg="#16833b")
+        else:
+            self.status.config(text="Le service s'est arrêté", fg="#e52535")
+            messagebox.showwarning(
+                "Scratch Link",
+                "Le service n'a pas démarré correctement. Consulte le journal pour voir l'erreur.")
+
+    def stop(self):
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+        self.process = None
+        if self.log_file:
+            self.log_file.close()
+            self.log_file = None
+        self.status.config(text="Service arrêté", fg="#777777")
+
+    def show_log(self):
+        if LOG.exists():
+            subprocess.Popen(["xdg-open", str(LOG)])
+        else:
+            messagebox.showinfo("Journal", "Aucun journal disponible pour le moment.")
+
+    def close(self):
+        self.stop()
+        self.root.destroy()
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    ScratchLinkManager(root)
+    root.mainloop()
+'''
+
 def desktop_shortcut(name, app_folder, app_id, icon="applications-internet"):
     shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
     content = f'''[Desktop Entry]
@@ -556,7 +657,7 @@ Categories=Utility;
         # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
-            ("Scratch Link (Pyscrlink)", "Alternative communautaire pour relier Scratch à des appareils Bluetooth LE (micro:bit, LEGO WeDo…). Installation manuelle et compatibilité non garanties.", "community", "https://github.com/kawasaki/pyscrlink#readme", "scratch"),
+            ("Scratch Link pour Linux", "Installer un service Bluetooth LE pour connecter Scratch à certains appareils compatibles, notamment micro:bit.", "pyscrlink", "", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
@@ -701,11 +802,100 @@ Categories=Utility;
         shortcut.chmod(0o755)
         return shortcut
 
+
+    def install_pyscrlink(self):
+        if not shutil.which("apt") or not shutil.which("pkexec"):
+            messagebox.showerror(
+                "Installation indisponible",
+                "Scratch Link pour Linux nécessite apt et pkexec sur Raspberry Pi OS.")
+            return
+        if not messagebox.askyesno(
+                "Installer Scratch Link pour Linux",
+                "Raspberry Store va installer les outils Bluetooth et de compilation, "
+                "puis Pyscrlink dans un environnement Python isolé.\\n\\n"
+                "Une permission Bluetooth spécifique sera attribuée à son composant "
+                "bluepy-helper pour permettre la détection BLE.\\n\\n"
+                "Cette version communautaire n'est pas officielle et son fonctionnement "
+                "dépend du Raspberry Pi, du navigateur et de l'appareil connecté. Continuer ?"):
+            return
+        try:
+            self.install_status.config(text="Préparation des composants Bluetooth…", fg="#777777")
+            self.root.update_idletasks()
+            update = subprocess.run(["pkexec", "apt", "update"], check=False)
+            if update.returncode != 0:
+                raise RuntimeError("La mise à jour des dépôts APT a échoué ou a été annulée.")
+            packages = [
+                "bluez", "libbluetooth-dev", "libglib2.0-dev",
+                "libcap2-bin", "libnss3-tools", "build-essential",
+                "python3-dev", "python3-venv"
+            ]
+            install = subprocess.run(
+                ["pkexec", "apt", "install", "-y"] + packages, check=False)
+            if install.returncode != 0:
+                raise RuntimeError("L'installation des dépendances système a échoué ou a été annulée.")
+
+            base = Path.home() / "Raspberry-Store"
+            base.mkdir(parents=True, exist_ok=True)
+            venv = base / "pyscrlink-venv"
+            if not (venv / "bin" / "python").exists():
+                created = subprocess.run(
+                    [shutil.which("python3") or "python3", "-m", "venv", str(venv)],
+                    check=False)
+                if created.returncode != 0:
+                    raise RuntimeError("Impossible de créer l'environnement Python isolé.")
+            pip = venv / "bin" / "pip"
+            self.install_status.config(text="Téléchargement et installation de Pyscrlink…", fg="#777777")
+            self.root.update_idletasks()
+            installed = subprocess.run(
+                [str(pip), "install", "--upgrade", "pyscrlink==0.2.8", "websockets<12"],
+                check=False)
+            if installed.returncode != 0:
+                raise RuntimeError(
+                    "Pyscrlink n'a pas pu être installé. Vérifie la connexion et les dépendances Python.")
+
+            helpers = list(venv.rglob("bluepy-helper"))
+            if not helpers:
+                raise RuntimeError("Le composant Bluetooth bluepy-helper est introuvable après installation.")
+            setcap = shutil.which("setcap") or "/usr/sbin/setcap"
+            permission = subprocess.run(
+                ["pkexec", setcap, "cap_net_raw,cap_net_admin+eip", str(helpers[0])],
+                check=False)
+            if permission.returncode != 0:
+                raise RuntimeError("La configuration des permissions Bluetooth a échoué ou a été annulée.")
+
+            manager = base / "scratch-link-manager.py"
+            manager.write_text(scratch_link_manager_code(), encoding="utf-8")
+            manager.chmod(0o755)
+            shortcut = DESKTOP / "Scratch-Link.desktop"
+            shortcut.write_text(
+                "[Desktop Entry]\\n"
+                "Type=Application\\n"
+                "Name=Scratch Link\\n"
+                f'Exec=python3 "{manager}"\\n'
+                "Icon=applications-bluetooth\\n"
+                "Terminal=false\\n"
+                "Categories=Education;\\n",
+                encoding="utf-8")
+            shortcut.chmod(0o755)
+            self.install_status.config(text="Scratch Link installé", fg="#16833b")
+            messagebox.showinfo(
+                "Scratch Link installé",
+                "Pyscrlink est installé et son raccourci a été ajouté au bureau.\\n\\n"
+                "Ouvre « Scratch Link », clique sur Démarrer, puis ouvre Scratch dans Firefox ou Chromium. "
+                "La connexion dépend d'un appareil Bluetooth LE compatible.\\n\\n"
+                "Si le service s'arrête au démarrage, consulte son journal depuis la fenêtre Scratch Link.")
+        except Exception as error:
+            self.install_status.config(text="Installation de Scratch Link échouée", fg="#e52535")
+            messagebox.showerror("Installation de Scratch Link", str(error))
+
     def install_recommended(self, index=None):
         if index is None:
             messagebox.showinfo("Raspberry Store", "Choisis une application dans les cartes.")
             return
         app_name, description, kind, target, logo = self.recommended_apps[index]
+        if kind == "pyscrlink":
+            self.install_pyscrlink()
+            return
         if kind == "community":
             messagebox.showinfo(
                 "Scratch Link pour Linux",
