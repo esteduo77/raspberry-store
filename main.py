@@ -1106,15 +1106,15 @@ Categories=Utility;
         command = (f'"{desktop_escape(chromium)}" --app="{desktop_escape(url)}" '
                    f'--user-data-dir="{desktop_escape(profile)}"')
         content = (
-            "[Desktop Entry]\\n"
-            "Version=1.0\\n"
-            "Type=Application\\n"
-            f"Name={app_name}\\n"
-            f"Exec={command}\\n"
-            f"Icon={icon}\\n"
-            "Terminal=false\\n"
-            "Categories=Network;WebBrowser;\\n"
-            "StartupNotify=true\\n"
+            "[Desktop Entry]\n"
+            "Version=1.0\n"
+            "Type=Application\n"
+            f"Name={app_name}\n"
+            f"Exec={command}\n"
+            f"Icon={icon}\n"
+            "Terminal=false\n"
+            "Categories=Network;WebBrowser;\n"
+            "StartupNotify=true\n"
         )
         filename = "raspberry-store-" + slug + ".desktop"
         desktop_shortcut_path = DESKTOP / filename
