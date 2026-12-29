@@ -828,6 +828,15 @@ Categories=Utility;
         tk.Label(p, text="Choisis une application pour découvrir son utilité.",
                  bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
 
+        search_bar = tk.Frame(p, bg="white")
+        search_bar.pack(fill="x", padx=15, pady=(0, 8))
+        tk.Label(search_bar, text="Rechercher :", bg="white",
+                 fg="#555555", font=("Arial", 10)).pack(side="left", padx=(0, 8))
+        self.recommended_search = tk.StringVar()
+        search_entry = ttk.Entry(search_bar, textvariable=self.recommended_search)
+        search_entry.pack(side="left", fill="x", expand=True)
+        self.recommended_search.trace_add("write", self.filter_recommended_apps)
+
         # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
@@ -868,10 +877,13 @@ Categories=Utility;
         scrollbar.pack(side="right", fill="y")
 
         self.recommended_images = []
+        self.recommended_card_entries = []
         for index, (app_name, description, kind, target, logo) in enumerate(self.recommended_apps):
             card = tk.Frame(self.recommended_cards, bg="white",
                             highlightbackground="#e7e7e7", highlightthickness=1)
             card.pack(fill="x", padx=5, pady=6)
+            self.recommended_card_entries.append(
+                (card, (app_name + " " + description + " " + kind + " " + target).casefold()))
             logo_box = tk.Frame(card, bg="#f5f5f5", width=58, height=58)
             logo_box.pack(side="left", padx=12, pady=10)
             logo_box.pack_propagate(False)
@@ -898,6 +910,24 @@ Categories=Utility;
                          "Home Assistant doit déjà fonctionner sur ton réseau.",
                  bg="white", fg="#777777", font=("Arial", 9),
                  wraplength=560, justify="center").pack(pady=(7, 8))
+
+    def filter_recommended_apps(self, *_):
+        query = self.recommended_search.get().strip().casefold()
+        visible = 0
+        for card, searchable_text in self.recommended_card_entries:
+            card.pack_forget()
+            if not query or query in searchable_text:
+                card.pack(fill="x", padx=5, pady=6)
+                visible += 1
+        if visible == 0:
+            if not hasattr(self, "recommended_empty_label"):
+                self.recommended_empty_label = tk.Label(
+                    self.recommended_cards,
+                    text="Aucune application ne correspond à cette recherche.",
+                    bg="white", fg="#777777", font=("Arial", 10))
+            self.recommended_empty_label.pack(pady=25)
+        elif hasattr(self, "recommended_empty_label"):
+            self.recommended_empty_label.pack_forget()
 
     def load_recommended_logo(self, slug, label, fallback):
         if not slug:
