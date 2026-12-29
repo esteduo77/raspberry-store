@@ -410,7 +410,7 @@ Categories=Utility;
             try:
                 with source.open("rb") as file:
                     header = file.read(20)
-                if len(header) < 20 or header[:4] != b"\\x7fELF":
+                if len(header) < 20 or header[:4] != b"\x7fELF":
                     package_arch = "inconnue"
                 else:
                     endian = "<" if header[5] == 1 else ">" if header[5] == 2 else None
@@ -437,8 +437,8 @@ Categories=Utility;
         if host == "inconnue" or package_arch == "inconnue":
             return messagebox.askyesno(
                 "Architecture non vérifiée",
-                f"Architecture du système : {host}\\n"
-                f"Architecture du fichier : {package_arch}\\n\\n"
+                f"Architecture du système : {host}\n"
+                f"Architecture du fichier : {package_arch}\n\n"
                 "Raspberry Store ne peut pas confirmer leur compatibilité. "
                 "N'installe ce fichier que si tu connais sa provenance et sa compatibilité. "
                 "Veux-tu continuer ?")
@@ -458,16 +458,16 @@ Categories=Utility;
         if compatible is False:
             messagebox.showerror(
                 "Architecture incompatible",
-                f"Ce fichier est prévu pour {package_arch}, mais ton système utilise {host}.\\n\\n"
+                f"Ce fichier est prévu pour {package_arch}, mais ton système utilise {host}.\n\n"
                 "Choisis une version destinée à l'architecture de ton Raspberry Pi.")
             return False
 
         if compatible is None:
             return messagebox.askyesno(
                 "Compatibilité à confirmer",
-                f"Architecture du système : {host}\\n"
-                f"Architecture du fichier : {package_arch}\\n\\n"
-                f"{details}\\n\\n"
+                f"Architecture du système : {host}\n"
+                f"Architecture du fichier : {package_arch}\n\n"
+                f"{details}\n\n"
                 "Veux-tu tout de même continuer ?")
 
         return True
