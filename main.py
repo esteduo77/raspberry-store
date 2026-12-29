@@ -556,6 +556,7 @@ Categories=Utility;
         # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
+            ("Scratch Link (Pyscrlink)", "Alternative communautaire pour relier Scratch à des appareils Bluetooth LE (micro:bit, LEGO WeDo…). Installation manuelle et compatibilité non garanties.", "community", "https://github.com/kawasaki/pyscrlink#readme", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
@@ -605,7 +606,7 @@ Categories=Utility;
             tk.Label(text_box, text=description, bg="white", fg="#666666",
                      font=("Arial", 9), anchor="w", justify="left",
                      wraplength=330).pack(fill="x", pady=(3, 0))
-            action = "Ouvrir" if kind in ("web", "local") else "Installer"
+            action = "Guide" if kind == "community" else ("Ouvrir" if kind in ("web", "local") else "Installer")
             tk.Button(card, text=action,
                       command=partial(self.install_recommended, index),
                       bg="#e52535", fg="white", activebackground="#c91d2b",
@@ -705,6 +706,19 @@ Categories=Utility;
             messagebox.showinfo("Raspberry Store", "Choisis une application dans les cartes.")
             return
         app_name, description, kind, target, logo = self.recommended_apps[index]
+        if kind == "community":
+            messagebox.showinfo(
+                "Scratch Link pour Linux",
+                "Scratch ne fournit pas Scratch Link officiel pour Linux.\\n\\n"
+                "Cette fiche ouvre Pyscrlink, une alternative communautaire non officielle. "
+                "Elle peut fonctionner avec certains appareils Bluetooth LE, mais son installation "
+                "demande une configuration manuelle et n’est pas garantie sur toutes les versions "
+                "de Raspberry Pi OS.")
+            try:
+                webbrowser.open(target)
+            except Exception as error:
+                messagebox.showerror("Ouverture impossible", str(error))
+            return
         if kind == "web":
             try:
                 webbrowser.open(target)
