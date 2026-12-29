@@ -1420,23 +1420,28 @@ Categories=Utility;
         # Flatpak : liste les applications pour lesquelles un dépôt propose une version plus récente.
         if shutil.which("flatpak"):
             try:
-                result = subprocess.run(
-                    ["flatpak", "remote-ls", "--updates", "--columns=application"],
-                    capture_output=True, text=True, check=False, timeout=90)
-                if result.returncode == 0:
-                    seen_flatpaks = set()
+                seen_flatpaks = set()
+                for scope in ("user", "system"):
+                    result = subprocess.run(
+                        ["flatpak", "remote-ls", "--updates", "--columns=application",
+                         "--" + scope],
+                        capture_output=True, text=True, check=False, timeout=90)
+                    if result.returncode != 0:
+                        errors.append("La vérification Flatpak (" + scope + ") a échoué.")
+                        continue
                     for line in result.stdout.splitlines():
                         app_id = line.strip()
                         if not app_id or app_id.lower() in ("application", "name"):
                             continue
-                        if app_id in seen_flatpaks:
+                        key = (scope, app_id)
+                        if key in seen_flatpaks:
                             continue
-                        seen_flatpaks.add(app_id)
+                        seen_flatpaks.add(key)
                         self.update_entries.append({
-                            "kind": "flatpak", "app_id": app_id, "name": app_id})
-                        self.update_list.insert(tk.END, f"FLATPAK  •  {app_id}")
-                else:
-                    errors.append("La vérification Flatpak a échoué.")
+                            "kind": "flatpak", "app_id": app_id,
+                            "scope": scope, "name": app_id})
+                        self.update_list.insert(
+                            tk.END, f"FLATPAK ({scope})  •  {app_id}")
             except Exception as error:
                 errors.append("Flatpak : " + str(error))
 
@@ -1510,7 +1515,7 @@ Categories=Utility;
                 return
             try:
                 result = subprocess.run(
-                    ["flatpak", "update", "--user", "-y", app_id],
+                    ["flatpak", "update", "--" + entry.get("scope", "user"), "-y", app_id],
                     check=False, timeout=900)
                 if result.returncode != 0:
                     raise RuntimeError("La mise à jour Flatpak a échoué ou a été annulée.")
