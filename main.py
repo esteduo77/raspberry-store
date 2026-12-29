@@ -133,22 +133,25 @@ class ScratchLinkManager:
                                  "Le programme Scratch Link est introuvable. Réinstalle-le depuis Raspberry Store.")
             return
         try:
-            self.log_file = open(LOG, "a", encoding="utf-8")
+            self.log_file = open(LOG, "w", encoding="utf-8")
             self.process = subprocess.Popen([str(COMMAND)], stdout=self.log_file,
                                              stderr=subprocess.STDOUT,
                                              start_new_session=True)
-            self.root.after(1200, self.check_started)
+            self.root.after(2500, self.check_started)
         except Exception as error:
             messagebox.showerror("Démarrage impossible", str(error))
 
     def check_started(self):
-        if self.process and self.process.poll() is None:
+        log_text = LOG.read_text(encoding="utf-8", errors="replace") if LOG.exists() else ""
+        if self.process and self.process.poll() is None and "Started scratch-link" in log_text:
             self.status.config(text="Service démarré", fg="#16833b")
         else:
-            self.status.config(text="Le service s'est arrêté", fg="#e52535")
+            self.status.config(text="Démarrage à vérifier", fg="#e58a00")
             messagebox.showwarning(
                 "Scratch Link",
-                "Le service n'a pas démarré correctement. Consulte le journal pour voir l'erreur.")
+                "Le service n'a pas confirmé son démarrage. Consulte le journal. "
+                "Pyscrlink peut notamment nécessiter une configuration locale du nom "
+                "device-manager.scratch.mit.edu selon le réseau.")
 
     def stop(self):
         if self.process and self.process.poll() is None:
