@@ -251,11 +251,14 @@ class RaspberryStore:
         self.icons_tab = tk.Frame(self.tabs, bg="white")
         self.updates_tab = tk.Frame(self.tabs, bg="white")
         self.recommended_tab = tk.Frame(self.tabs, bg="white")
+        self.apps_tab = tk.Frame(self.tabs, bg="white")
         self.tabs.add(self.install_tab, text="  Installer  ")
+        self.tabs.add(self.apps_tab, text="  Mes applications  ")
         self.tabs.add(self.recommended_tab, text="  Recommandées  ")
         self.tabs.add(self.updates_tab, text="  Mises à jour  ")
         self.tabs.add(self.icons_tab, text="  Gérer les icônes  ")
         self.build_install_tab()
+        self.build_apps_tab()
         self.build_recommended_tab()
         self.build_updates_tab()
         self.build_icons_tab()
@@ -292,6 +295,10 @@ class RaspberryStore:
         self.install_status = tk.Label(p, text="Prêt à installer", bg="white",
                                        fg="#555555", font=("Arial", 10))
         self.install_status.pack(pady=10)
+        self.install_progress = ttk.Progressbar(
+            p, mode="indeterminate", length=360)
+        self.install_progress.pack(pady=(4, 10))
+        self.install_progress.pack_forget()
         tk.Label(p, text="Les applications installées apparaîtront sur ton bureau.",
                  bg="white", fg="#777777", font=("Arial", 9)).pack(side="bottom", pady=20)
 
@@ -337,6 +344,10 @@ class RaspberryStore:
                         "Le dépôt GitHub n'a pas pu être reconnu :\\n" + str(error) +
                         "\\n\\nL'application sera installée sans suivi des mises à jour.")
         try:
+            self.install_status.config(text="Préparation de l'installation…", fg="#555555")
+            self.install_progress.pack(pady=(4, 10))
+            self.install_progress.start(12)
+            self.root.update()
             if suffix == ".deb":
                 self.install_deb(source, name)
             elif suffix in (".appimage",):
@@ -359,6 +370,114 @@ class RaspberryStore:
         except Exception as error:
             messagebox.showerror("Erreur", str(error))
             self.install_status.config(text="Opération échouée", fg="#e52535")
+        finally:
+            self.install_progress.stop()
+            self.install_progress.pack_forget()
+            self.refresh_installed_apps()
+
+    def build_apps_tab(self):
+        p = self.apps_tab
+        self.title(p, "Mes applications installées")
+        tk.Label(p, text="Retrouve les applications ajoutées avec Raspberry Store.",
+                 bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
+        container = tk.Frame(p, bg="white")
+        container.pack(fill="both", expand=True, padx=24, pady=8)
+        scrollbar = tk.Scrollbar(container)
+        scrollbar.pack(side="right", fill="y")
+        self.apps_list = tk.Listbox(
+            container, height=12, font=("Arial", 10), selectmode=tk.SINGLE,
+            exportselection=False, relief="solid", bd=1,
+            yscrollcommand=scrollbar.set)
+        self.apps_list.pack(side="left", fill="both", expand=True)
+        scrollbar.config(command=self.apps_list.yview)
+        buttons = tk.Frame(p, bg="white")
+        buttons.pack(pady=10)
+        tk.Button(buttons, text="Actualiser", command=self.refresh_installed_apps,
+                  font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
+        tk.Button(buttons, text="Ouvrir le dossier", command=self.open_selected_app_folder,
+                  font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
+        tk.Button(buttons, text="Supprimer", command=self.remove_selected_app,
+                  bg="#e52535", fg="white", relief="flat",
+                  font=("Arial", 10, "bold"), padx=14, pady=9).pack(side="left", padx=5)
+        self.apps_status = tk.Label(
+            p, text="Seuls les fichiers gérés par Raspberry Store sont affichés ici.",
+            bg="white", fg="#777777", font=("Arial", 9), wraplength=560)
+        self.apps_status.pack(pady=(0, 10))
+        self.refresh_installed_apps()
+
+    def refresh_installed_apps(self):
+        if not hasattr(self, "apps_list"):
+            return
+        self.apps_list.delete(0, tk.END)
+        self.installed_app_entries = []
+        for folder in sorted(APPS.iterdir(), key=lambda item: item.name.lower()):
+            if not folder.is_dir():
+                continue
+            metadata = {}
+            metadata_file = folder / "application.json"
+            if metadata_file.is_file():
+                try:
+                    loaded = json.loads(metadata_file.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        metadata = loaded
+                except (OSError, json.JSONDecodeError):
+                    pass
+            app_id = str(metadata.get("id") or folder.name)
+            name = str(metadata.get("name") or "")
+            description = str(metadata.get("description") or "")
+            shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
+            if not name and shortcut.is_file():
+                try:
+                    content = shortcut.read_text(encoding="utf-8")
+                    match = re.search(r"^Name=(.*)$", content, re.M)
+                    name = match.group(1).strip() if match else ""
+                except OSError:
+                    pass
+            name = name or folder.name
+            self.installed_app_entries.append((folder, app_id, name))
+            suffix = " — " + description if description else ""
+            self.apps_list.insert(tk.END, name + suffix)
+        count = len(self.installed_app_entries)
+        self.apps_status.config(
+            text=f"{count} application(s) gérée(s) par Raspberry Store. "
+                 "La suppression retire les fichiers de l'application et son raccourci, "
+                 "pas les paquets système.")
+
+    def open_selected_app_folder(self):
+        selection = self.apps_list.curselection()
+        if not selection:
+            messagebox.showinfo("Mes applications", "Sélectionne une application.")
+            return
+        folder = self.installed_app_entries[selection[0]][0]
+        if shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", str(folder)])
+
+    def remove_selected_app(self):
+        selection = self.apps_list.curselection()
+        if not selection:
+            messagebox.showinfo("Mes applications", "Sélectionne une application à supprimer.")
+            return
+        folder, app_id, name = self.installed_app_entries[selection[0]]
+        if not messagebox.askyesno(
+                "Supprimer l'application",
+                f"Supprimer {name} de Raspberry Store ?\n\n"
+                "Cela supprimera son dossier et son raccourci Raspberry Store sur le bureau. "
+                "Les paquets installés par APT ou Flatpak ne seront pas désinstallés."):
+            return
+        try:
+            root_apps = APPS.resolve()
+            safe_folder = folder.resolve()
+            if safe_folder.parent != root_apps or safe_folder == root_apps:
+                raise ValueError("Le dossier sélectionné n'est pas un dossier d'application autorisé.")
+            shutil.rmtree(safe_folder)
+            shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
+            if shortcut.is_file():
+                shortcut.unlink()
+            self.refresh_installed_apps()
+            self.refresh_icons()
+            self.install_status.config(text="Application supprimée : " + name, fg="#16833b")
+        except Exception as error:
+            messagebox.showerror("Suppression impossible", str(error))
 
     def create_file_shortcut(self, name, app_folder, app_id, command,
                              icon="applications-internet", terminal=False):
