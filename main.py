@@ -289,6 +289,36 @@ Categories=Utility;
         else:
             raise RuntimeError("L'installation du paquet DEB a échoué ou a été annulée.")
 
+    def find_application_logo(self, folder):
+        if not folder or not folder.exists():
+            return None
+        candidates = []
+        for path in folder.rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in (".png", ".svg", ".xpm"):
+                continue
+            try:
+                if path.stat().st_size > 5 * 1024 * 1024:
+                    continue
+            except OSError:
+                continue
+            stem = path.stem.lower()
+            priority = 0 if any(word in stem for word in ("logo", "icon", "favicon", "app")) else 1
+            depth = len(path.relative_to(folder).parts)
+            candidates.append((priority, depth, path))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (item[0], item[1], item[2].name.lower()))
+        return candidates[0][2]
+
+    def choose_application_icon(self, name, folder):
+        logo = self.find_application_logo(folder)
+        if logo and messagebox.askyesno(
+                "Logo détecté",
+                f"Un logo a été trouvé pour {name} :\\n{logo.name}\\n\\n"
+                "Veux-tu l'utiliser comme icône du raccourci sur le bureau ?"):
+            return str(logo)
+        return "applications-internet"
+
     def install_appimage(self, source, name):
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
@@ -297,7 +327,8 @@ Categories=Utility;
         shutil.copy2(source, target)
         target.chmod(target.stat().st_mode | 0o111)
         command = f'"{target}"'
-        self.create_file_shortcut(name, destination, app_id, command)
+        selected_icon = self.choose_application_icon(name, source.parent)
+        self.create_file_shortcut(name, destination, app_id, command, icon=selected_icon)
         self.install_status.config(text="AppImage ajouté : " + name, fg="#16833b")
         messagebox.showinfo(
             "Raspberry Store",
@@ -329,9 +360,12 @@ Categories=Utility;
         destination.mkdir(parents=True)
         target = destination / source.name
         shutil.copy2(source, target)
+        selected_icon = self.choose_application_icon(name, source.parent)
+        if selected_icon == "applications-internet":
+            selected_icon = "applications-python"
         self.create_file_shortcut(
             name, destination, app_id, f'python3 "{target}"',
-            icon="applications-python", terminal=True)
+            icon=selected_icon, terminal=True)
         self.install_status.config(text="Application Python ajoutée : " + name,
                                    fg="#16833b")
         messagebox.showinfo(
@@ -425,7 +459,8 @@ Categories=Utility;
             metadata["id"] = app_id
             (destination / "application.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-            desktop_shortcut(name, destination, app_id)
+            selected_icon = self.choose_application_icon(name, destination)
+            desktop_shortcut(name, destination, app_id, icon=selected_icon)
             self.install_status.config(text="Application web installée : " + name,
                                        fg="#16833b")
             if not quiet:
