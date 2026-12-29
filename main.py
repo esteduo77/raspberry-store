@@ -732,6 +732,11 @@ Categories=Utility;
             ("Scratch Link pour Linux", "Installer un service Bluetooth LE pour connecter Scratch à certains appareils compatibles, notamment micro:bit.", "pyscrlink", "", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
+            ("YouTube", "YouTube dans une fenêtre dédiée Chromium. Pour certaines vidéos, l'extension h264ify peut aider à privilégier des formats vidéo plus adaptés au décodage matériel.", "chromium_app", "https://www.youtube.com/", "youtube"),
+            ("Gmail", "Consulter tes e-mails Google dans une fenêtre dédiée Chromium.", "chromium_app", "https://mail.google.com/", "gmail"),
+            ("Google Drive", "Accéder à tes fichiers Google Drive dans une fenêtre dédiée Chromium.", "chromium_app", "https://drive.google.com/", "google-drive"),
+            ("Google Docs", "Créer et modifier des documents dans une fenêtre dédiée Chromium.", "chromium_app", "https://docs.google.com/document/", "google-docs"),
+            ("Google Meet", "Rejoindre des visioconférences Google Meet dans une fenêtre dédiée Chromium.", "chromium_app", "https://meet.google.com/", "google-meet"),
             ("Serveur Minecraft (Java)", "Télécharger le serveur officiel pour héberger une partie privée. Prévu pour Minecraft: Java Edition ; nécessite Java compatible et une configuration réseau adaptée.", "web", "https://www.minecraft.net/fr-fr/download/server", "minecraft"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
             ("LibreOffice", "Créer des documents, tableaux et présentations.", "apt", "libreoffice", "libreoffice"),
@@ -979,6 +984,26 @@ Categories=Utility;
                 "de Raspberry Pi OS.")
             try:
                 webbrowser.open(target)
+            except Exception as error:
+                messagebox.showerror("Ouverture impossible", str(error))
+            return
+        if kind == "chromium_app":
+            chromium = shutil.which("chromium") or shutil.which("chromium-browser")
+            if not chromium:
+                messagebox.showerror(
+                    "Chromium introuvable",
+                    "Cette Web App nécessite Chromium. Installe Chromium depuis les dépôts de Raspberry Pi OS, puis réessaie.")
+                return
+            try:
+                subprocess.Popen([chromium, "--app=" + target])
+                if app_name == "YouTube":
+                    messagebox.showinfo(
+                        "Conseil pour YouTube",
+                        "YouTube est ouvert dans une fenêtre dédiée.\n\n"
+                        "Si la lecture vidéo est saccadée, tu peux essayer l'extension h264ify "
+                        "depuis le Chrome Web Store, si elle est compatible avec ta version de Chromium. "
+                        "Elle ne garantit pas l'accélération matérielle : le résultat dépend du navigateur, "
+                        "des codecs et du modèle de Raspberry Pi.")
             except Exception as error:
                 messagebox.showerror("Ouverture impossible", str(error))
             return
