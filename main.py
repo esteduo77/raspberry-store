@@ -78,13 +78,13 @@ if __name__ == "__main__":
     main()
 '''
 
-def desktop_shortcut(name, app_folder, app_id):
+def desktop_shortcut(name, app_folder, app_id, icon="applications-internet"):
     shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
     content = f'''[Desktop Entry]
 Type=Application
 Name={name}
 Exec=python3 "{app_folder / "lancer.py"}"
-Icon=applications-internet
+Icon={icon}
 Terminal=false
 Categories=Network;
 '''
@@ -507,100 +507,144 @@ Categories=Utility;
     def build_recommended_tab(self):
         p = self.recommended_tab
         self.title(p, "Applications recommandées")
-        tk.Label(
-            p, text="Logiciels utiles, services et plateformes Motamii.",
-            bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
+        tk.Label(p, text="Choisis une application pour découvrir son utilité.",
+                 bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
 
-        # kind = apt : paquet système ; web : site publié ; local : service du réseau.
+        # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
-            ("Motamii Studio", "Éditeur visuel en blocs — ouvrir le site", "web",
-             "https://motamii-studio.vercel.app"),
-            ("Raspberry Store", "Catalogue et installateur Motamii — ouvrir le site", "web",
-             "https://raspberry-store.vercel.app"),
-            ("Motamii Word Game", "Projet et code source GitHub", "web",
-             "https://github.com/esteduo77/motamii-word-game"),
-            ("Motamii Account", "Projet de comptes Motamii — code source GitHub", "web",
-             "https://github.com/esteduo77/motamii-acount-"),
-            ("Motamii Chat", "Projet de chat Motamii — ouvrir GitHub", "web",
-             "https://github.com/esteduo77/motamii-chat"),
-            ("Nextcloud Desktop", "Synchroniser les fichiers avec ton serveur Nextcloud", "apt",
-             "nextcloud-desktop"),
-            ("Home Assistant", "Ouvrir l'interface de ton serveur domotique", "local", ""),
-            ("VLC", "Lire des vidéos et de la musique", "apt", "vlc"),
-            ("LibreOffice", "Documents, tableaux et présentations", "apt", "libreoffice"),
-            ("Thonny", "Apprendre et programmer en Python", "apt", "thonny"),
-            ("Audacity", "Enregistrer et modifier du son", "apt", "audacity"),
-            ("FileZilla", "Transférer des fichiers", "apt", "filezilla"),
-            ("GIMP", "Retoucher et créer des images", "apt", "gimp"),
-            ("GParted", "Gérer les partitions des disques", "apt", "gparted"),
-            ("KeePassXC", "Gérer localement tes mots de passe", "apt", "keepassxc"),
-            ("Remmina", "Se connecter à des ordinateurs à distance", "apt", "remmina"),
-            ("htop", "Surveiller les ressources du Raspberry Pi", "apt", "htop"),
-            ("Geany", "Éditeur de code léger", "apt", "geany"),
-            ("Synaptic", "Gérer les paquets installés", "apt", "synaptic"),
+            ("Motamii Studio", "Créer des projets avec l'éditeur visuel en blocs.", "web", "https://motamii-studio.vercel.app", "github"),
+            ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
+            ("Motamii Word Game", "Projet et code source du jeu Motamii.", "web", "https://github.com/esteduo77/motamii-word-game", "github"),
+            ("Motamii Account", "Projet de comptes et d'espace famille Motamii.", "web", "https://github.com/esteduo77/motamii-acount-", "github"),
+            ("Motamii Chat", "Projet de messagerie Motamii.", "web", "https://github.com/esteduo77/motamii-chat", "github"),
+            ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
+            ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
+            ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
+            ("LibreOffice", "Créer des documents, tableaux et présentations.", "apt", "libreoffice", "libreoffice"),
+            ("Thonny", "Programmer en Python.", "apt", "thonny", "thonny"),
+            ("Audacity", "Enregistrer et modifier du son.", "apt", "audacity", "audacity"),
+            ("FileZilla", "Transférer des fichiers.", "apt", "filezilla", "filezilla"),
+            ("GIMP", "Retoucher et créer des images.", "apt", "gimp", "gimp"),
+            ("GParted", "Gérer les partitions des disques.", "apt", "gparted", "gparted"),
+            ("KeePassXC", "Gérer localement tes mots de passe.", "apt", "keepassxc", "keepassxc"),
+            ("Remmina", "Se connecter à des ordinateurs à distance.", "apt", "remmina", "remmina"),
+            ("htop", "Surveiller les ressources du Raspberry Pi.", "apt", "htop", "htop"),
+            ("Geany", "Éditer du code avec un logiciel léger.", "apt", "geany", "geany"),
+            ("Synaptic", "Gérer les paquets installés sur le système.", "apt", "synaptic", "synaptic"),
         ]
-        self.recommended_list = tk.Listbox(
-            p, height=13, font=("Arial", 10), selectmode=tk.SINGLE,
-            exportselection=False, relief="solid", bd=1)
-        self.recommended_list.pack(fill="both", expand=True, padx=25, pady=8)
-        for app_name, description, kind, target in self.recommended_apps:
-            self.recommended_list.insert(tk.END, f"{app_name} — {description}")
 
-        tk.Button(
-            p, text="Ouvrir / installer la sélection",
-            command=self.install_recommended,
-            bg="#e52535", fg="white", activebackground="#c91d2b",
-            font=("Arial", 10, "bold"), relief="flat",
-            padx=16, pady=11).pack(pady=10)
-        tk.Label(
-            p,
-            text="Les logiciels Linux sont installés depuis les dépôts du système. "
-                 "Les projets Motamii non publiés ouvrent leur code GitHub. "
-                 "Home Assistant doit déjà fonctionner sur ton réseau.",
-            bg="white", fg="#777777", font=("Arial", 9),
-            wraplength=560, justify="center").pack(pady=(0, 10))
+        container = tk.Frame(p, bg="white")
+        container.pack(fill="both", expand=True, padx=10, pady=4)
+        canvas = tk.Canvas(container, bg="white", highlightthickness=0)
+        scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+        self.recommended_cards = tk.Frame(canvas, bg="white")
+        self.recommended_cards.bind(
+            "<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas_window = canvas.create_window((0, 0), window=self.recommended_cards, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(canvas_window, width=event.width))
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
 
-    def install_recommended(self):
-        selection = self.recommended_list.curselection()
-        if not selection:
-            messagebox.showinfo("Raspberry Store", "Choisis d'abord une application.")
+        self.recommended_images = []
+        for index, (app_name, description, kind, target, logo) in enumerate(self.recommended_apps):
+            card = tk.Frame(self.recommended_cards, bg="white",
+                            highlightbackground="#e7e7e7", highlightthickness=1)
+            card.pack(fill="x", padx=5, pady=6)
+            logo_box = tk.Frame(card, bg="#f5f5f5", width=58, height=58)
+            logo_box.pack(side="left", padx=12, pady=10)
+            logo_box.pack_propagate(False)
+            logo_label = tk.Label(logo_box, text=app_name[:1].upper(), bg="#f5f5f5",
+                                  fg="#e52535", font=("Arial", 22, "bold"))
+            logo_label.pack(expand=True, fill="both")
+            self.load_recommended_logo(logo, logo_label, app_name[:1].upper())
+
+            text_box = tk.Frame(card, bg="white")
+            text_box.pack(side="left", fill="both", expand=True, padx=(2, 8), pady=9)
+            tk.Label(text_box, text=app_name, bg="white", fg="#222222",
+                     font=("Arial", 11, "bold"), anchor="w").pack(fill="x")
+            tk.Label(text_box, text=description, bg="white", fg="#666666",
+                     font=("Arial", 9), anchor="w", justify="left",
+                     wraplength=330).pack(fill="x", pady=(3, 0))
+            action = "Ouvrir" if kind in ("web", "local") else "Installer"
+            tk.Button(card, text=action,
+                      command=partial(self.install_recommended, index),
+                      bg="#e52535", fg="white", activebackground="#c91d2b",
+                      font=("Arial", 9, "bold"), relief="flat",
+                      padx=12, pady=8).pack(side="right", padx=12, pady=12)
+
+        tk.Label(p, text="Les projets Motamii non publiés ouvrent leur dépôt GitHub. "
+                         "Home Assistant doit déjà fonctionner sur ton réseau.",
+                 bg="white", fg="#777777", font=("Arial", 9),
+                 wraplength=560, justify="center").pack(pady=(7, 8))
+
+    def load_recommended_logo(self, slug, label, fallback):
+        if not slug:
+            return
+        cache = ICONS / ("recommended-" + slug + ".png")
+        if cache.exists():
+            self.show_recommended_logo(cache, label, fallback)
             return
 
-        app_name, description, kind, target = self.recommended_apps[selection[0]]
+        def download():
+            try:
+                url = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + slug + ".png"
+                request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+                with urllib.request.urlopen(request, timeout=8) as response:
+                    data = response.read(2 * 1024 * 1024 + 1)
+                if len(data) > 2 * 1024 * 1024:
+                    return
+                cache.write_bytes(data)
+                self.root.after(0, lambda: self.show_recommended_logo(cache, label, fallback))
+            except Exception:
+                return
 
+        threading.Thread(target=download, daemon=True).start()
+
+    def show_recommended_logo(self, path, label, fallback):
+        try:
+            photo = tk.PhotoImage(file=str(path))
+            factor = max(1, (photo.width() + 47) // 48, (photo.height() + 47) // 48)
+            if factor > 1:
+                photo = photo.subsample(factor, factor)
+            label.configure(image=photo, text="")
+            self.recommended_images.append(photo)
+        except Exception:
+            label.configure(text=fallback)
+
+    def install_recommended(self, index=None):
+        if index is None:
+            messagebox.showinfo("Raspberry Store", "Choisis une application dans les cartes.")
+            return
+        app_name, description, kind, target, logo = self.recommended_apps[index]
         if kind == "web":
             try:
                 webbrowser.open(target)
             except Exception as error:
                 messagebox.showerror("Ouverture impossible", str(error))
             return
-
         if kind == "local":
             address = simpledialog.askstring(
-                "Home Assistant",
-                "Adresse de ton serveur Home Assistant :",
+                "Home Assistant", "Adresse de ton serveur Home Assistant :",
                 initialvalue="http://homeassistant.local:8123")
             if not address:
                 return
             address = address.strip()
             if not address.startswith(("http://", "https://")):
-                messagebox.showwarning(
-                    "Adresse invalide",
-                    "L'adresse doit commencer par http:// ou https://.")
+                messagebox.showwarning("Adresse invalide",
+                                       "L'adresse doit commencer par http:// ou https://.")
                 return
             try:
                 webbrowser.open(address)
             except Exception as error:
                 messagebox.showerror("Ouverture impossible", str(error))
             return
-
         if kind != "apt":
             messagebox.showerror("Raspberry Store", "Type d'application inconnu.")
             return
         if not shutil.which("apt") or not shutil.which("pkexec"):
-            messagebox.showerror(
-                "Installation indisponible",
-                "Cette installation nécessite apt et pkexec sur Raspberry Pi OS.")
+            messagebox.showerror("Installation indisponible",
+                                 "Cette installation nécessite apt et pkexec sur Raspberry Pi OS.")
             return
         if not messagebox.askyesno(
                 "Confirmer l'installation",
@@ -608,12 +652,10 @@ Categories=Utility;
                 "Le gestionnaire de paquets demandera l'autorisation administrateur."):
             return
         try:
-            result = subprocess.run(
-                ["pkexec", "apt", "install", "-y", target], check=False)
+            result = subprocess.run(["pkexec", "apt", "install", "-y", target], check=False)
             if result.returncode == 0:
-                messagebox.showinfo(
-                    "Raspberry Store",
-                    f"{app_name} a été installé. Tu peux le retrouver dans le menu des applications.")
+                messagebox.showinfo("Raspberry Store",
+                                    f"{app_name} a été installé. Tu peux le retrouver dans le menu des applications.")
             else:
                 messagebox.showerror(
                     "Installation impossible",
