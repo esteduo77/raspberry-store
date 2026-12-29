@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import subprocess
+import struct
 import tkinter as tk
 import uuid
 import zipfile
@@ -374,7 +375,106 @@ Categories=Utility;
         shortcut.chmod(0o755)
         return shortcut
 
+    def system_architecture(self):
+        try:
+            result = subprocess.run(
+                ["dpkg", "--print-architecture"],
+                capture_output=True, text=True, check=True, timeout=5)
+            return result.stdout.strip().lower()
+        except (OSError, subprocess.SubprocessError):
+            return "inconnue"
+
+    def check_file_architecture(self, source, file_type):
+        host = self.system_architecture()
+        package_arch = "inconnue"
+        details = ""
+
+        if file_type == "deb":
+            if not shutil.which("dpkg-deb"):
+                messagebox.showwarning(
+                    "Architecture non vérifiée",
+                    "L'outil dpkg-deb est introuvable. Raspberry Store ne peut pas vérifier "
+                    "l'architecture de ce paquet.")
+                return False
+            result = subprocess.run(
+                ["dpkg-deb", "-f", str(source), "Architecture"],
+                capture_output=True, text=True, check=False, timeout=10)
+            if result.returncode == 0:
+                package_arch = result.stdout.strip().lower()
+            else:
+                messagebox.showerror(
+                    "Paquet DEB invalide",
+                    "Impossible de lire l'architecture de ce paquet DEB.")
+                return False
+        else:
+            try:
+                with source.open("rb") as file:
+                    header = file.read(20)
+                if len(header) < 20 or header[:4] != b"\\x7fELF":
+                    package_arch = "inconnue"
+                else:
+                    endian = "<" if header[5] == 1 else ">" if header[5] == 2 else None
+                    if endian:
+                        machine = struct.unpack(endian + "H", header[18:20])[0]
+                        package_arch = {
+                            3: "i386", 40: "arm", 62: "amd64",
+                            183: "arm64"
+                        }.get(machine, "inconnue")
+            except OSError:
+                package_arch = "inconnue"
+
+        aliases = {
+            "x86_64": "amd64", "x86-64": "amd64",
+            "aarch64": "arm64", "armv7l": "armhf",
+            "armv6l": "armhf", "i686": "i386"
+        }
+        host = aliases.get(host, host)
+        package_arch = aliases.get(package_arch, package_arch)
+
+        if package_arch == "all":
+            return True
+
+        if host == "inconnue" or package_arch == "inconnue":
+            return messagebox.askyesno(
+                "Architecture non vérifiée",
+                f"Architecture du système : {host}\\n"
+                f"Architecture du fichier : {package_arch}\\n\\n"
+                "Raspberry Store ne peut pas confirmer leur compatibilité. "
+                "N'installe ce fichier que si tu connais sa provenance et sa compatibilité. "
+                "Veux-tu continuer ?")
+
+        compatible = package_arch == host
+        if file_type == "appimage" and host == "arm64" and package_arch == "arm":
+            details = (
+                "Un AppImage ARM 32 bits peut nécessiter des bibliothèques 32 bits "
+                "supplémentaires sur un système 64 bits.")
+            compatible = None
+        elif file_type == "deb" and host == "arm64" and package_arch == "armhf":
+            details = (
+                "Un paquet ARMHF sur un système ARM64 peut nécessiter la prise en charge "
+                "multiarchitecture et des bibliothèques 32 bits.")
+            compatible = None
+
+        if compatible is False:
+            messagebox.showerror(
+                "Architecture incompatible",
+                f"Ce fichier est prévu pour {package_arch}, mais ton système utilise {host}.\\n\\n"
+                "Choisis une version destinée à l'architecture de ton Raspberry Pi.")
+            return False
+
+        if compatible is None:
+            return messagebox.askyesno(
+                "Compatibilité à confirmer",
+                f"Architecture du système : {host}\\n"
+                f"Architecture du fichier : {package_arch}\\n\\n"
+                f"{details}\\n\\n"
+                "Veux-tu tout de même continuer ?")
+
+        return True
+
     def install_deb(self, source, name):
+        if not self.check_file_architecture(source, "deb"):
+            return
         if not shutil.which("pkexec") or not shutil.which("apt"):
             messagebox.showinfo(
                 "Paquet DEB",
@@ -432,6 +532,8 @@ Categories=Utility;
         return "applications-internet"
 
     def install_appimage(self, source, name):
+        if not self.check_file_architecture(source, "appimage"):
+            return
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
         destination.mkdir(parents=True)
