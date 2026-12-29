@@ -309,13 +309,17 @@ class RaspberryStore:
         source = Path(filename)
         suffix = source.suffix.lower()
         compound = source.name.lower()
-        name = simpledialog.askstring(
-            "Nom de l'application",
-            "Comment veux-tu appeler cette application ?",
-            initialvalue=source.name.split(".")[0])
-        if not name or not name.strip():
-            return
-        name = name.strip()
+        if suffix == ".zip":
+            # Le manifest.json pourra fournir le nom définitif pendant l'import.
+            name = source.stem
+        else:
+            name = simpledialog.askstring(
+                "Nom de l'application",
+                "Comment veux-tu appeler cette application ?",
+                initialvalue=source.name.split(".")[0])
+            if not name or not name.strip():
+                return
+            name = name.strip()
 
         github_info = None
         if suffix == ".zip":
