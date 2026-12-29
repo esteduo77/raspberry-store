@@ -1364,7 +1364,7 @@ Categories=Utility;
         p = self.updates_tab
         self.title(p, "Mises à jour disponibles")
         tk.Label(
-            p, text="Vérifie les nouvelles versions des applications liées à GitHub.",
+            p, text="Vérifie les mises à jour APT, Flatpak et GitHub.",
             bg="white", fg="#555555", font=("Arial", 10)).pack(pady=5)
         self.update_list = tk.Listbox(
             p, height=12, font=("Arial", 10), selectmode=tk.SINGLE,
@@ -1380,7 +1380,7 @@ Categories=Utility;
             buttons, text="Mettre à jour la sélection", command=self.update_selected,
             font=("Arial", 10), padx=12, pady=10).pack(side="left", padx=5)
         self.update_status = tk.Label(
-            p, text="Ajoute le lien GitHub lors de l'installation d'un ZIP pour activer le suivi.",
+            p, text="Sources vérifiées : dépôts APT, Flatpak et dépôts GitHub associés.",
             bg="white", fg="#777777", font=("Arial", 9), wraplength=560)
         self.update_status.pack(pady=(0, 12))
         self.update_entries = []
@@ -1388,6 +1388,59 @@ Categories=Utility;
     def check_updates(self):
         self.update_list.delete(0, tk.END)
         self.update_entries = []
+        errors = []
+
+        # APT : recherche les mises à jour de tous les paquets du système.
+        if shutil.which("apt"):
+            try:
+                result = subprocess.run(
+                    ["apt", "list", "--upgradable"],
+                    capture_output=True, text=True, check=False,
+                    env={**__import__("os").environ, "LC_ALL": "C"},
+                    timeout=90)
+                if result.returncode == 0:
+                    for line in result.stdout.splitlines():
+                        line = line.strip()
+                        if not line or line.startswith("Listing...") or "/" not in line:
+                            continue
+                        fields = line.split()
+                        package = fields[0].split("/", 1)[0]
+                        version = fields[1] if len(fields) > 1 else ""
+                        if package and package not in ("WARNING:",):
+                            self.update_entries.append({
+                                "kind": "apt", "package": package,
+                                "version": version, "name": package})
+                            self.update_list.insert(
+                                tk.END, f"APT  •  {package}  →  {version}")
+                else:
+                    errors.append("La vérification APT a échoué.")
+            except Exception as error:
+                errors.append("APT : " + str(error))
+
+        # Flatpak : liste les applications pour lesquelles un dépôt propose une version plus récente.
+        if shutil.which("flatpak"):
+            try:
+                result = subprocess.run(
+                    ["flatpak", "remote-ls", "--updates", "--columns=application"],
+                    capture_output=True, text=True, check=False, timeout=90)
+                if result.returncode == 0:
+                    seen_flatpaks = set()
+                    for line in result.stdout.splitlines():
+                        app_id = line.strip()
+                        if not app_id or app_id.lower() in ("application", "name"):
+                            continue
+                        if app_id in seen_flatpaks:
+                            continue
+                        seen_flatpaks.add(app_id)
+                        self.update_entries.append({
+                            "kind": "flatpak", "app_id": app_id, "name": app_id})
+                        self.update_list.insert(tk.END, f"FLATPAK  •  {app_id}")
+                else:
+                    errors.append("La vérification Flatpak a échoué.")
+            except Exception as error:
+                errors.append("Flatpak : " + str(error))
+
+        # ZIP suivis : comparaison du commit installé avec le dernier commit GitHub.
         tracked = []
         for folder in APPS.iterdir():
             metadata_file = folder / "application.json"
@@ -1400,43 +1453,84 @@ Categories=Utility;
             except Exception:
                 continue
 
-        if not tracked:
-            self.update_list.insert(tk.END, "Aucune application suivie.")
-            self.update_status.config(
-                text="Lors de l'installation d'un ZIP, indique son lien GitHub pour activer le suivi.")
-            return
-
-        self.update_status.config(text="Vérification auprès de GitHub…")
-        self.root.update_idletasks()
-        errors = 0
         for folder, metadata in tracked:
             name = metadata.get("name", folder.name)
             try:
                 latest = latest_github_commit(metadata["github_repo"], metadata["branch"])
                 installed = metadata.get("commit", "")
                 if latest and latest != installed:
-                    self.update_entries.append((folder, metadata, latest))
+                    self.update_entries.append({
+                        "kind": "github", "folder": folder,
+                        "metadata": metadata, "latest": latest, "name": name})
                     self.update_list.insert(
-                        tk.END, f"MISE À JOUR  •  {name}  ({metadata['github_repo']})")
+                        tk.END, f"GITHUB  •  {name}  ({metadata['github_repo']})")
             except Exception:
-                errors += 1
+                errors.append("GitHub : " + str(metadata.get("github_repo", folder.name)))
+
         if not self.update_entries:
-            self.update_list.insert(tk.END, "Tout est à jour !" if not errors
-                                    else "Aucune mise à jour confirmée.")
-        self.update_status.config(
-            text=f"{len(self.update_entries)} mise(s) à jour disponible(s)."
-            + (f" {errors} dépôt(s) inaccessible(s)." if errors else ""))
+            self.update_list.insert(tk.END, "Aucune mise à jour détectée.")
+        summary = f"{len(self.update_entries)} mise(s) à jour disponible(s)."
+        if errors:
+            summary += " Vérifications incomplètes : " + " ; ".join(errors[:3])
+        summary += " Les fichiers AppImage/Python/archives sans source déclarée ne peuvent pas être suivis automatiquement."
+        self.update_status.config(text=summary)
 
     def update_selected(self):
         selection = self.update_list.curselection()
         if not selection or selection[0] >= len(self.update_entries):
             messagebox.showinfo("Raspberry Store", "Sélectionne une mise à jour disponible.")
             return
-        old_folder, metadata, latest = self.update_entries[selection[0]]
+        entry = self.update_entries[selection[0]]
+        kind = entry["kind"]
+
+        if kind == "apt":
+            package = entry["package"]
+            if not messagebox.askyesno(
+                    "Confirmer la mise à jour",
+                    f"Mettre à jour {package} depuis les dépôts APT ?\n\n"
+                    "APT peut également mettre à jour les dépendances nécessaires."):
+                return
+            try:
+                result = subprocess.run(
+                    ["pkexec", "apt", "install", "--only-upgrade", "-y", package],
+                    check=False, timeout=900)
+                if result.returncode != 0:
+                    raise RuntimeError("La mise à jour a échoué ou a été annulée.")
+                messagebox.showinfo("Raspberry Store", package + " a été mis à jour.")
+                self.check_updates()
+            except Exception as error:
+                messagebox.showerror("Mise à jour impossible", str(error))
+            return
+
+        if kind == "flatpak":
+            app_id = entry["app_id"]
+            if not messagebox.askyesno(
+                    "Confirmer la mise à jour",
+                    f"Mettre à jour {app_id} avec Flatpak ?"):
+                return
+            try:
+                result = subprocess.run(
+                    ["flatpak", "update", "--user", "-y", app_id],
+                    check=False, timeout=900)
+                if result.returncode != 0:
+                    raise RuntimeError("La mise à jour Flatpak a échoué ou a été annulée.")
+                messagebox.showinfo("Raspberry Store", app_id + " a été mis à jour.")
+                self.check_updates()
+            except Exception as error:
+                messagebox.showerror("Mise à jour impossible", str(error))
+            return
+
+        if kind != "github":
+            messagebox.showerror("Raspberry Store", "Source de mise à jour inconnue.")
+            return
+
+        old_folder = entry["folder"]
+        metadata = entry["metadata"]
+        latest = entry["latest"]
         name = metadata.get("name", old_folder.name)
         if not messagebox.askyesno(
                 "Confirmer la mise à jour",
-                f"Mettre à jour {name} depuis GitHub ?\\n"
+                f"Mettre à jour {name} depuis GitHub ?\n"
                 "Les fichiers de cette application seront remplacés par la version du dépôt."):
             return
 
@@ -1463,7 +1557,6 @@ Categories=Utility;
             new_metadata["commit"] = latest
             new_id = self.install_zip_archive(
                 temp_path, name, github_info=new_metadata, quiet=True)
-            new_folder = APPS / new_id
             new_shortcut = DESKTOP / f"Raspberry-Store-{new_id}.desktop"
             if old_shortcut_content and new_shortcut.exists():
                 old_icon = re.search(r"^Icon=(.*)$", old_shortcut_content, re.M)
