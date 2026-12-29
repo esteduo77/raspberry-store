@@ -1098,6 +1098,9 @@ Categories=Utility;
         profile = Path.home() / ".config" / "raspberry-store-webapps" / slug
         profile.parent.mkdir(parents=True, exist_ok=True)
         applications = Path.home() / ".local" / "share" / "applications"
+        # Réutilise le logo téléchargé pour la fiche recommandée, s’il est disponible.
+        cached_icon = ICONS / ("recommended-" + slug + ".png")
+        icon_value = str(cached_icon) if cached_icon.is_file() else icon
         applications.mkdir(parents=True, exist_ok=True)
 
         def desktop_escape(value):
@@ -1111,7 +1114,7 @@ Categories=Utility;
             "Type=Application\n"
             f"Name={app_name}\n"
             f"Exec={command}\n"
-            f"Icon={icon}\n"
+            f"Icon={icon_value}\n"
             "Terminal=false\n"
             "Categories=Network;WebBrowser;\n"
             "StartupNotify=true\n"
