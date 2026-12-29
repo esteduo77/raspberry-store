@@ -314,7 +314,7 @@ Categories=Utility;
         logo = self.find_application_logo(folder)
         if logo and messagebox.askyesno(
                 "Logo détecté",
-                f"Un logo a été trouvé pour {name} :\\n{logo.name}\\n\\n"
+                f"Un logo a été trouvé pour {name} :\n{logo.name}\n\n"
                 "Veux-tu l'utiliser comme icône du raccourci sur le bureau ?"):
             return str(logo)
         return "applications-internet"
