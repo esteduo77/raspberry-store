@@ -850,7 +850,7 @@ Categories=Utility;
             self.install_status.config(text="Téléchargement et installation de Pyscrlink…", fg="#777777")
             self.root.update_idletasks()
             installed = subprocess.run(
-                [str(pip), "install", "--upgrade", "pyscrlink==0.2.8", "websockets<12"],
+                [str(pip), "install", "--upgrade", "pyscrlink==0.2.8", "websockets<12", "pyOpenSSL==25.3.0"],
                 check=False)
             if installed.returncode != 0:
                 raise RuntimeError(
