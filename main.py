@@ -144,10 +144,13 @@ class RaspberryStore:
         self.install_tab = tk.Frame(self.tabs, bg="white")
         self.icons_tab = tk.Frame(self.tabs, bg="white")
         self.updates_tab = tk.Frame(self.tabs, bg="white")
+        self.recommended_tab = tk.Frame(self.tabs, bg="white")
         self.tabs.add(self.install_tab, text="  Installer  ")
+        self.tabs.add(self.recommended_tab, text="  Recommandées  ")
         self.tabs.add(self.updates_tab, text="  Mises à jour  ")
         self.tabs.add(self.icons_tab, text="  Gérer les icônes  ")
         self.build_install_tab()
+        self.build_recommended_tab()
         self.build_updates_tab()
         self.build_icons_tab()
         self.refresh_existing_web_launchers()
@@ -499,6 +502,69 @@ Categories=Utility;
                 "\n\nLe format DMG est destiné à macOS et n'est pas installable sur Raspberry Pi OS.")
         self.install_status.config(text="Fichier conservé : " + name, fg="#777777")
         messagebox.showinfo("Format non installable ici", detail)
+
+    def build_recommended_tab(self):
+        p = self.recommended_tab
+        self.title(p, "Applications recommandées")
+        tk.Label(
+            p, text="Une sélection de logiciels utiles pour Raspberry Pi OS.",
+            bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
+
+        self.recommended_apps = [
+            ("VLC", "Lecteur vidéo et audio", "vlc"),
+            ("LibreOffice", "Suite bureautique : textes, tableaux et présentations", "libreoffice"),
+            ("Thonny", "Environnement simple pour apprendre et programmer en Python", "thonny"),
+            ("Audacity", "Enregistrement et montage audio", "audacity"),
+            ("FileZilla", "Transfert de fichiers avec des serveurs", "filezilla"),
+            ("GIMP", "Retouche et création d'images", "gimp"),
+        ]
+        self.recommended_list = tk.Listbox(
+            p, height=9, font=("Arial", 10), selectmode=tk.SINGLE,
+            exportselection=False, relief="solid", bd=1)
+        self.recommended_list.pack(fill="both", expand=True, padx=25, pady=8)
+        for app_name, description, package in self.recommended_apps:
+            self.recommended_list.insert(tk.END, f"{app_name} — {description}")
+
+        tk.Button(
+            p, text="Installer l'application sélectionnée",
+            command=self.install_recommended,
+            bg="#e52535", fg="white", activebackground="#c91d2b",
+            font=("Arial", 10, "bold"), relief="flat",
+            padx=16, pady=11).pack(pady=10)
+        tk.Label(
+            p, text="Les installations utilisent les dépôts officiels de Raspberry Pi OS / Debian.",
+            bg="white", fg="#777777", font=("Arial", 9), wraplength=560).pack(pady=(0, 10))
+
+    def install_recommended(self):
+        selection = self.recommended_list.curselection()
+        if not selection:
+            messagebox.showinfo("Raspberry Store", "Choisis d'abord une application.")
+            return
+        app_name, description, package = self.recommended_apps[selection[0]]
+        if not shutil.which("apt") or not shutil.which("pkexec"):
+            messagebox.showerror(
+                "Installation indisponible",
+                "Cette installation nécessite apt et pkexec sur Raspberry Pi OS.")
+            return
+        if not messagebox.askyesno(
+                "Confirmer l'installation",
+                f"Installer {app_name} depuis les dépôts du système ?\n\n"
+                "Le gestionnaire de paquets demandera l'autorisation administrateur."):
+            return
+        try:
+            result = subprocess.run(
+                ["pkexec", "apt", "install", "-y", package], check=False)
+            if result.returncode == 0:
+                messagebox.showinfo(
+                    "Raspberry Store",
+                    f"{app_name} a été installé. Tu peux le retrouver dans le menu des applications.")
+            else:
+                messagebox.showerror(
+                    "Installation impossible",
+                    f"L'installation de {app_name} a échoué ou a été annulée. "
+                    "Vérifie la connexion et la disponibilité du paquet sur ta version de Raspberry Pi OS.")
+        except Exception as error:
+            messagebox.showerror("Erreur", str(error))
 
     def build_updates_tab(self):
         p = self.updates_tab
