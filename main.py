@@ -555,11 +555,7 @@ Categories=Utility;
 
         # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
-            ("Motamii Studio", "Créer des projets avec l'éditeur visuel en blocs.", "web", "https://motamii-studio.vercel.app", "github"),
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
-            ("Motamii Word Game", "Projet et code source du jeu Motamii.", "web", "https://github.com/esteduo77/motamii-word-game", "github"),
-            ("Motamii Account", "Projet de comptes et d'espace famille Motamii.", "web", "https://github.com/esteduo77/motamii-acount-", "github"),
-            ("Motamii Chat", "Projet de messagerie Motamii.", "web", "https://github.com/esteduo77/motamii-chat", "github"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
@@ -616,7 +612,7 @@ Categories=Utility;
                       font=("Arial", 9, "bold"), relief="flat",
                       padx=12, pady=8).pack(side="right", padx=12, pady=12)
 
-        tk.Label(p, text="Les projets Motamii non publiés ouvrent leur dépôt GitHub. "
+        tk.Label(p, text="Les logiciels installés sont ajoutés au bureau de cet utilisateur. "
                          "Home Assistant doit déjà fonctionner sur ton réseau.",
                  bg="white", fg="#777777", font=("Arial", 9),
                  wraplength=560, justify="center").pack(pady=(7, 8))
@@ -654,6 +650,55 @@ Categories=Utility;
             self.recommended_images.append(photo)
         except Exception:
             label.configure(text=fallback)
+
+    def create_recommended_desktop_shortcut(self, app_name, package):
+        # Essaie d'abord de réutiliser le lanceur fourni par le paquet.
+        system_apps = Path("/usr/share/applications")
+        candidates = []
+        if system_apps.exists():
+            for launcher in system_apps.glob("*.desktop"):
+                stem = launcher.stem.lower()
+                package_key = package.lower().replace("-", "")
+                if package_key and package_key in stem.replace("-", ""):
+                    candidates.append(launcher)
+        if candidates:
+            candidates.sort(key=lambda item: (len(item.name), item.name.lower()))
+            source = candidates[0]
+            destination = DESKTOP / ("Raspberry-Store-" + package + ".desktop")
+            shutil.copy2(source, destination)
+            destination.chmod(0o755)
+            return destination
+
+        # Certains paquets (par exemple htop) n'ont pas de lanceur graphique.
+        commands = {
+            "nextcloud-desktop": ("nextcloud", "applications-internet", False),
+            "vlc": ("vlc", "vlc", False),
+            "libreoffice": ("libreoffice", "libreoffice-startcenter", False),
+            "thonny": ("thonny", "thonny", False),
+            "audacity": ("audacity", "audacity", False),
+            "filezilla": ("filezilla", "filezilla", False),
+            "gimp": ("gimp", "gimp", False),
+            "gparted": ("pkexec gparted", "gparted", False),
+            "keepassxc": ("keepassxc", "keepassxc", False),
+            "remmina": ("remmina", "remmina", False),
+            "htop": ("x-terminal-emulator -e htop", "utilities-system-monitor", False),
+            "geany": ("geany", "geany", False),
+            "synaptic": ("pkexec synaptic", "synaptic", False),
+        }
+        command, icon, terminal = commands.get(
+            package, (package, "applications-internet", False))
+        shortcut = DESKTOP / ("Raspberry-Store-" + package + ".desktop")
+        content = f'''[Desktop Entry]
+Type=Application
+Name={app_name}
+Exec={command}
+Icon={icon}
+Terminal={"true" if terminal else "false"}
+Categories=Utility;
+'''
+        shortcut.write_text(content, encoding="utf-8")
+        shortcut.chmod(0o755)
+        return shortcut
 
     def install_recommended(self, index=None):
         if index is None:
@@ -697,8 +742,11 @@ Categories=Utility;
         try:
             result = subprocess.run(["pkexec", "apt", "install", "-y", target], check=False)
             if result.returncode == 0:
-                messagebox.showinfo("Raspberry Store",
-                                    f"{app_name} a été installé. Tu peux le retrouver dans le menu des applications.")
+                shortcut = self.create_recommended_desktop_shortcut(app_name, target)
+                messagebox.showinfo(
+                    "Raspberry Store",
+                    f"{app_name} a été installé.\\n\\n"
+                    f"Un raccourci a été ajouté sur ton bureau :\\n{shortcut}")
             else:
                 messagebox.showerror(
                     "Installation impossible",
