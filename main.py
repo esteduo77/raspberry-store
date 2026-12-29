@@ -503,6 +503,8 @@ Categories=Utility;
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
         try:
+            manifest_data = {}
+            manifest_icon = None
             with zipfile.ZipFile(source, "r") as archive:
                 files = archive.infolist()
                 if len(files) > 10000:
@@ -537,8 +539,31 @@ Categories=Utility;
                         "Plusieurs fichiers index.html sont possibles. "
                         "Prépare un ZIP ne contenant qu'une seule application web.")
 
-                # On extrait le contenu du dossier de l'index.html comme racine de l'application.
                 app_root = best_candidates[0].parent
+
+                # Le manifeste facultatif doit se trouver à côté de index.html.
+                manifest_path = (app_root / "manifest.json") if app_root.parts else PurePosixPath("manifest.json")
+                manifest_entry = next(
+                    (item for item, path in safe_files
+                     if not item.is_dir() and path == manifest_path), None)
+                if manifest_entry is not None:
+                    try:
+                        with archive.open(manifest_entry) as manifest_file:
+                            raw_manifest = json.loads(manifest_file.read(1024 * 1024).decode("utf-8"))
+                        if not isinstance(raw_manifest, dict):
+                            raise ValueError("Le manifeste doit être un objet JSON.")
+                        for field in ("name", "description", "category", "icon"):
+                            value = raw_manifest.get(field)
+                            if value is not None and not isinstance(value, str):
+                                raise ValueError(
+                                    f"Le champ « {field} » du manifeste doit être du texte.")
+                            if isinstance(value, str) and len(value) > 300:
+                                raise ValueError(
+                                    f"Le champ « {field} » du manifeste est trop long.")
+                        manifest_data = raw_manifest
+                    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                        raise ValueError("Le fichier manifest.json n'est pas un JSON UTF-8 valide.") from error
+
                 destination.mkdir(parents=True)
                 for item, path in safe_files:
                     if app_root.parts:
@@ -564,23 +589,63 @@ Categories=Utility;
                         with archive.open(item) as input_file, target.open("wb") as output_file:
                             shutil.copyfileobj(input_file, output_file)
 
+            # Les valeurs du manifeste remplacent les valeurs saisies si elles sont valides.
+            manifest_name = manifest_data.get("name", "").strip()
+            if manifest_name:
+                name = re.sub(r"[\r\n\t]", " ", manifest_name).strip()[:80]
+            description = manifest_data.get("description", "").strip()
+            category = manifest_data.get("category", "").strip()
+
+            icon_value = manifest_data.get("icon", "").strip()
+            if icon_value:
+                icon_path = PurePosixPath(icon_value)
+                if (icon_path.is_absolute() or ".." in icon_path.parts
+                        or "\\" in icon_value):
+                    raise ValueError("Le chemin de l'icône dans manifest.json est interdit.")
+                icon_file = destination.joinpath(*icon_path.parts)
+                if (icon_file.is_file()
+                        and icon_file.resolve().is_relative_to(destination.resolve())
+                        and icon_file.suffix.lower() in (".png", ".svg", ".xpm")):
+                    manifest_icon = str(icon_file)
+                else:
+                    raise ValueError(
+                        "L'icône indiquée dans manifest.json est introuvable "
+                        "ou son format n'est pas pris en charge.")
+
             (destination / "lancer.py").write_text(launcher_code(), encoding="utf-8")
             metadata = dict(github_info or {})
             metadata["name"] = name
             metadata["id"] = app_id
+            if description:
+                metadata["description"] = description
+            if category:
+                metadata["category"] = category
+            if icon_value:
+                metadata["icon"] = icon_value
             (destination / "application.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-            selected_icon = ("applications-internet" if quiet else
-                             self.choose_application_icon(name, destination))
+            if manifest_icon:
+                selected_icon = manifest_icon
+            elif quiet:
+                selected_icon = "applications-internet"
+            else:
+                selected_icon = self.choose_application_icon(name, destination)
             desktop_shortcut(name, destination, app_id, icon=selected_icon)
             self.install_status.config(text="Application web installée : " + name,
                                        fg="#16833b")
             if not quiet:
+                details = []
+                if description:
+                    details.append("Description : " + description)
+                if category:
+                    details.append("Catégorie : " + category)
+                detail_text = ("\n" + "\n".join(details)) if details else ""
                 messagebox.showinfo(
                     "Raspberry Store",
-                    name + " a été installée !\\n"
-                    "Le fichier index.html a été trouvé automatiquement, même dans un sous-dossier.\\n"
-                    "Son raccourci est sur le bureau.")
+                    name + " a été installée !\n"
+                    "Le fichier index.html a été trouvé automatiquement.\n"
+                    "Les informations du manifest.json ont été appliquées."
+                    + detail_text + "\n\nSon raccourci est sur le bureau.")
             self.refresh_icons()
             return app_id
         except Exception:
