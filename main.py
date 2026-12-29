@@ -310,12 +310,16 @@ Categories=Utility;
         candidates.sort(key=lambda item: (item[0], item[1], item[2].name.lower()))
         return candidates[0][2]
 
-    def choose_application_icon(self, name, folder):
+    def choose_application_icon(self, name, folder, destination=None):
         logo = self.find_application_logo(folder)
         if logo and messagebox.askyesno(
                 "Logo détecté",
                 f"Un logo a été trouvé pour {name} :\n{logo.name}\n\n"
                 "Veux-tu l'utiliser comme icône du raccourci sur le bureau ?"):
+            if destination and logo.parent.resolve() != destination.resolve():
+                saved_logo = destination / ("logo-application" + logo.suffix.lower())
+                shutil.copy2(logo, saved_logo)
+                logo = saved_logo
             return str(logo)
         return "applications-internet"
 
@@ -327,7 +331,7 @@ Categories=Utility;
         shutil.copy2(source, target)
         target.chmod(target.stat().st_mode | 0o111)
         command = f'"{target}"'
-        selected_icon = self.choose_application_icon(name, source.parent)
+        selected_icon = self.choose_application_icon(name, source.parent, destination)
         self.create_file_shortcut(name, destination, app_id, command, icon=selected_icon)
         self.install_status.config(text="AppImage ajouté : " + name, fg="#16833b")
         messagebox.showinfo(
