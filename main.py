@@ -812,9 +812,9 @@ Categories=Utility;
         if not messagebox.askyesno(
                 "Installer Scratch Link pour Linux",
                 "Raspberry Store va installer les outils Bluetooth et de compilation, "
-                "puis Pyscrlink dans un environnement Python isolé.\\n\\n"
+                "puis Pyscrlink dans un environnement Python isolé.\n\n"
                 "Une permission Bluetooth spécifique sera attribuée à son composant "
-                "bluepy-helper pour permettre la détection BLE.\\n\\n"
+                "bluepy-helper pour permettre la détection BLE.\n\n"
                 "Cette version communautaire n'est pas officielle et son fonctionnement "
                 "dépend du Raspberry Pi, du navigateur et de l'appareil connecté. Continuer ?"):
             return
@@ -868,21 +868,21 @@ Categories=Utility;
             manager.chmod(0o755)
             shortcut = DESKTOP / "Scratch-Link.desktop"
             shortcut.write_text(
-                "[Desktop Entry]\\n"
-                "Type=Application\\n"
-                "Name=Scratch Link\\n"
-                f'Exec=python3 "{manager}"\\n'
-                "Icon=applications-bluetooth\\n"
-                "Terminal=false\\n"
-                "Categories=Education;\\n",
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=Scratch Link\n"
+                f'Exec=python3 "{manager}"\n'
+                "Icon=applications-bluetooth\n"
+                "Terminal=false\n"
+                "Categories=Education;\n",
                 encoding="utf-8")
             shortcut.chmod(0o755)
             self.install_status.config(text="Scratch Link installé", fg="#16833b")
             messagebox.showinfo(
                 "Scratch Link installé",
-                "Pyscrlink est installé et son raccourci a été ajouté au bureau.\\n\\n"
+                "Pyscrlink est installé et son raccourci a été ajouté au bureau.\n\n"
                 "Ouvre « Scratch Link », clique sur Démarrer, puis ouvre Scratch dans Firefox ou Chromium. "
-                "La connexion dépend d'un appareil Bluetooth LE compatible.\\n\\n"
+                "La connexion dépend d'un appareil Bluetooth LE compatible.\n\n"
                 "Si le service s'arrête au démarrage, consulte son journal depuis la fenêtre Scratch Link.")
         except Exception as error:
             self.install_status.config(text="Installation de Scratch Link échouée", fg="#e52535")
