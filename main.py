@@ -382,9 +382,12 @@ Categories=Utility;
         destination.mkdir(parents=True)
         target = destination / source.name
         shutil.copy2(source, target)
+        selected_icon = self.choose_application_icon(name, source.parent, destination)
+        if selected_icon == "applications-internet":
+            selected_icon = "utilities-terminal"
         self.create_file_shortcut(
             name, destination, app_id, f'x-terminal-emulator -e bash "{target}"',
-            icon="utilities-terminal", terminal=False)
+            icon=selected_icon, terminal=False)
         self.install_status.config(text="Script ajouté : " + name, fg="#16833b")
         messagebox.showwarning(
             "Script ajouté",
