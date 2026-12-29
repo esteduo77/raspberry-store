@@ -463,7 +463,8 @@ Categories=Utility;
             metadata["id"] = app_id
             (destination / "application.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-            selected_icon = self.choose_application_icon(name, destination)
+            selected_icon = ("applications-internet" if quiet else
+                             self.choose_application_icon(name, destination))
             desktop_shortcut(name, destination, app_id, icon=selected_icon)
             self.install_status.config(text="Application web installée : " + name,
                                        fg="#16833b")
