@@ -663,6 +663,7 @@ Categories=Utility;
             ("Scratch Link pour Linux", "Installer un service Bluetooth LE pour connecter Scratch à certains appareils compatibles, notamment micro:bit.", "pyscrlink", "", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
+            ("Serveur Minecraft (Java)", "Télécharger le serveur officiel pour héberger une partie privée. Prévu pour Minecraft: Java Edition ; nécessite Java compatible et une configuration réseau adaptée.", "web", "https://www.minecraft.net/fr-fr/download/server", "minecraft"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
             ("LibreOffice", "Créer des documents, tableaux et présentations.", "apt", "libreoffice", "libreoffice"),
             ("Thonny", "Programmer en Python.", "apt", "thonny", "thonny"),
