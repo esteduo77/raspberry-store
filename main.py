@@ -17,6 +17,7 @@ import threading
 import tarfile
 import urllib.request
 import urllib.error
+import webbrowser
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -507,40 +508,95 @@ Categories=Utility;
         p = self.recommended_tab
         self.title(p, "Applications recommandées")
         tk.Label(
-            p, text="Une sélection de logiciels utiles pour Raspberry Pi OS.",
+            p, text="Logiciels utiles, services et plateformes Motamii.",
             bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
 
+        # kind = apt : paquet système ; web : site publié ; local : service du réseau.
         self.recommended_apps = [
-            ("VLC", "Lecteur vidéo et audio", "vlc"),
-            ("LibreOffice", "Suite bureautique : textes, tableaux et présentations", "libreoffice"),
-            ("Thonny", "Environnement simple pour apprendre et programmer en Python", "thonny"),
-            ("Audacity", "Enregistrement et montage audio", "audacity"),
-            ("FileZilla", "Transfert de fichiers avec des serveurs", "filezilla"),
-            ("GIMP", "Retouche et création d'images", "gimp"),
+            ("Motamii Studio", "Éditeur visuel en blocs — ouvrir le site", "web",
+             "https://motamii-studio.vercel.app"),
+            ("Raspberry Store", "Catalogue et installateur Motamii — ouvrir le site", "web",
+             "https://raspberry-store.vercel.app"),
+            ("Motamii Word Game", "Projet et code source GitHub", "web",
+             "https://github.com/esteduo77/motamii-word-game"),
+            ("Motamii Account", "Projet de comptes Motamii — code source GitHub", "web",
+             "https://github.com/esteduo77/motamii-acount-"),
+            ("Motamii Chat", "Projet de chat Motamii — ouvrir GitHub", "web",
+             "https://github.com/esteduo77/motamii-chat"),
+            ("Nextcloud Desktop", "Synchroniser les fichiers avec ton serveur Nextcloud", "apt",
+             "nextcloud-desktop"),
+            ("Home Assistant", "Ouvrir l'interface de ton serveur domotique", "local", ""),
+            ("VLC", "Lire des vidéos et de la musique", "apt", "vlc"),
+            ("LibreOffice", "Documents, tableaux et présentations", "apt", "libreoffice"),
+            ("Thonny", "Apprendre et programmer en Python", "apt", "thonny"),
+            ("Audacity", "Enregistrer et modifier du son", "apt", "audacity"),
+            ("FileZilla", "Transférer des fichiers", "apt", "filezilla"),
+            ("GIMP", "Retoucher et créer des images", "apt", "gimp"),
+            ("GParted", "Gérer les partitions des disques", "apt", "gparted"),
+            ("KeePassXC", "Gérer localement tes mots de passe", "apt", "keepassxc"),
+            ("Remmina", "Se connecter à des ordinateurs à distance", "apt", "remmina"),
+            ("htop", "Surveiller les ressources du Raspberry Pi", "apt", "htop"),
+            ("Geany", "Éditeur de code léger", "apt", "geany"),
+            ("Synaptic", "Gérer les paquets installés", "apt", "synaptic"),
         ]
         self.recommended_list = tk.Listbox(
-            p, height=9, font=("Arial", 10), selectmode=tk.SINGLE,
+            p, height=13, font=("Arial", 10), selectmode=tk.SINGLE,
             exportselection=False, relief="solid", bd=1)
         self.recommended_list.pack(fill="both", expand=True, padx=25, pady=8)
-        for app_name, description, package in self.recommended_apps:
+        for app_name, description, kind, target in self.recommended_apps:
             self.recommended_list.insert(tk.END, f"{app_name} — {description}")
 
         tk.Button(
-            p, text="Installer l'application sélectionnée",
+            p, text="Ouvrir / installer la sélection",
             command=self.install_recommended,
             bg="#e52535", fg="white", activebackground="#c91d2b",
             font=("Arial", 10, "bold"), relief="flat",
             padx=16, pady=11).pack(pady=10)
         tk.Label(
-            p, text="Les installations utilisent les dépôts officiels de Raspberry Pi OS / Debian.",
-            bg="white", fg="#777777", font=("Arial", 9), wraplength=560).pack(pady=(0, 10))
+            p,
+            text="Les logiciels Linux sont installés depuis les dépôts du système. "
+                 "Les projets Motamii non publiés ouvrent leur code GitHub. "
+                 "Home Assistant doit déjà fonctionner sur ton réseau.",
+            bg="white", fg="#777777", font=("Arial", 9),
+            wraplength=560, justify="center").pack(pady=(0, 10))
 
     def install_recommended(self):
         selection = self.recommended_list.curselection()
         if not selection:
             messagebox.showinfo("Raspberry Store", "Choisis d'abord une application.")
             return
-        app_name, description, package = self.recommended_apps[selection[0]]
+
+        app_name, description, kind, target = self.recommended_apps[selection[0]]
+
+        if kind == "web":
+            try:
+                webbrowser.open(target)
+            except Exception as error:
+                messagebox.showerror("Ouverture impossible", str(error))
+            return
+
+        if kind == "local":
+            address = simpledialog.askstring(
+                "Home Assistant",
+                "Adresse de ton serveur Home Assistant :",
+                initialvalue="http://homeassistant.local:8123")
+            if not address:
+                return
+            address = address.strip()
+            if not address.startswith(("http://", "https://")):
+                messagebox.showwarning(
+                    "Adresse invalide",
+                    "L'adresse doit commencer par http:// ou https://.")
+                return
+            try:
+                webbrowser.open(address)
+            except Exception as error:
+                messagebox.showerror("Ouverture impossible", str(error))
+            return
+
+        if kind != "apt":
+            messagebox.showerror("Raspberry Store", "Type d'application inconnu.")
+            return
         if not shutil.which("apt") or not shutil.which("pkexec"):
             messagebox.showerror(
                 "Installation indisponible",
@@ -553,7 +609,7 @@ Categories=Utility;
             return
         try:
             result = subprocess.run(
-                ["pkexec", "apt", "install", "-y", package], check=False)
+                ["pkexec", "apt", "install", "-y", target], check=False)
             if result.returncode == 0:
                 messagebox.showinfo(
                     "Raspberry Store",
