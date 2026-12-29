@@ -962,11 +962,16 @@ Categories=Utility;
             ("Scratch Link pour Linux", "Installer un service Bluetooth LE pour connecter Scratch à certains appareils compatibles, notamment micro:bit.", "pyscrlink", "", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
-            ("YouTube", "YouTube dans une fenêtre dédiée Chromium. Pour certaines vidéos, l'extension h264ify peut aider à privilégier des formats vidéo plus adaptés au décodage matériel.", "chromium_app", "https://www.youtube.com/", "youtube"),
-            ("Gmail", "Consulter tes e-mails Google dans une fenêtre dédiée Chromium.", "chromium_app", "https://mail.google.com/", "gmail"),
-            ("Google Drive", "Accéder à tes fichiers Google Drive dans une fenêtre dédiée Chromium.", "chromium_app", "https://drive.google.com/", "google-drive"),
-            ("Google Docs", "Créer et modifier des documents dans une fenêtre dédiée Chromium.", "chromium_app", "https://docs.google.com/document/", "google-docs"),
-            ("Google Meet", "Rejoindre des visioconférences Google Meet dans une fenêtre dédiée Chromium.", "chromium_app", "https://meet.google.com/", "google-meet"),
+            ("YouTube", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://www.youtube.com/", "youtube"),
+            ("Gmail", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://mail.google.com/", "gmail"),
+            ("Google Drive", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://drive.google.com/", "google-drive"),
+            ("Google Docs", "Créer et modifier des documents Google dans une fenêtre dédiée.", "google_webapp", "https://docs.google.com/document/", "google-docs"),
+            ("Google Sheets", "Créer et modifier des feuilles de calcul Google dans une fenêtre dédiée.", "google_webapp", "https://sheets.google.com/", "google-sheets"),
+            ("Google Slides", "Créer des présentations Google dans une fenêtre dédiée.", "google_webapp", "https://slides.google.com/", "google-slides"),
+            ("Google Calendar", "Gérer ton agenda Google dans une fenêtre dédiée.", "google_webapp", "https://calendar.google.com/", "google-calendar"),
+            ("Google Meet", "Participer à des visioconférences dans une fenêtre dédiée.", "google_webapp", "https://meet.google.com/", "google-meet"),
+            ("Google Keep", "Créer et retrouver tes notes Google Keep.", "google_webapp", "https://keep.google.com/", "google-keep"),
+            ("Google Photos", "Consulter ta photothèque Google Photos.", "google_webapp", "https://photos.google.com/", "google-photos"),
             ("Serveur Minecraft (Java)", "Télécharger le serveur officiel pour héberger une partie privée. Prévu pour Minecraft: Java Edition ; nécessite Java compatible et une configuration réseau adaptée.", "web", "https://www.minecraft.net/fr-fr/download/server", "minecraft"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
             ("LibreOffice", "Créer des documents, tableaux et présentations.", "apt", "libreoffice", "libreoffice"),
@@ -980,6 +985,12 @@ Categories=Utility;
             ("htop", "Surveiller les ressources du Raspberry Pi.", "apt", "htop", "htop"),
             ("Geany", "Éditer du code avec un logiciel léger.", "apt", "geany", "geany"),
             ("Synaptic", "Gérer les paquets installés sur le système.", "apt", "synaptic", "synaptic"),
+            ("Visionneur de documents", "Lire des PDF et documents avec Evince.", "apt", "evince", "evince"),
+            ("Gestionnaire d'archives", "Créer et extraire des archives ZIP et TAR.", "apt", "file-roller", "file-roller"),
+            ("Meld", "Comparer et fusionner des fichiers et dossiers.", "apt", "meld", "meld"),
+            ("Mousepad", "Éditer rapidement des fichiers texte et du code.", "apt", "mousepad", "mousepad"),
+            ("Calculatrice avancée", "Effectuer des calculs scientifiques avec Galculator.", "apt", "galculator", "galculator"),
+            ("Shotwell", "Classer et parcourir une collection de photos.", "apt", "shotwell", "shotwell"),
         ]
 
         container = tk.Frame(p, bg="white")
@@ -1018,7 +1029,7 @@ Categories=Utility;
             tk.Label(text_box, text=description, bg="white", fg="#666666",
                      font=("Arial", 9), anchor="w", justify="left",
                      wraplength=330).pack(fill="x", pady=(3, 0))
-            action = "Guide" if kind == "community" else ("Ouvrir" if kind in ("web", "local") else "Installer")
+            action = "Ouvrir" if kind in ("web", "local") else "Installer"
             tk.Button(card, text=action,
                       command=partial(self.install_recommended, index),
                       bg="#e52535", fg="white", activebackground="#c91d2b",
@@ -1082,6 +1093,37 @@ Categories=Utility;
         except Exception:
             label.configure(text=fallback)
 
+    def create_google_webapp_shortcut(self, app_name, url, icon, chromium):
+        slug = re.sub(r"[^a-z0-9-]+", "-", icon.lower()).strip("-") or "google-app"
+        profile = Path.home() / ".config" / "raspberry-store-webapps" / slug
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        applications = Path.home() / ".local" / "share" / "applications"
+        applications.mkdir(parents=True, exist_ok=True)
+
+        def desktop_escape(value):
+            return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+
+        command = (f'"{desktop_escape(chromium)}" --app="{desktop_escape(url)}" '
+                   f'--user-data-dir="{desktop_escape(profile)}"')
+        content = (
+            "[Desktop Entry]\\n"
+            "Version=1.0\\n"
+            "Type=Application\\n"
+            f"Name={app_name}\\n"
+            f"Exec={command}\\n"
+            f"Icon={icon}\\n"
+            "Terminal=false\\n"
+            "Categories=Network;WebBrowser;\\n"
+            "StartupNotify=true\\n"
+        )
+        filename = "raspberry-store-" + slug + ".desktop"
+        desktop_shortcut_path = DESKTOP / filename
+        menu_shortcut_path = applications / filename
+        for destination in (desktop_shortcut_path, menu_shortcut_path):
+            destination.write_text(content, encoding="utf-8")
+            destination.chmod(0o755)
+        return desktop_shortcut_path
+
     def create_recommended_desktop_shortcut(self, app_name, package):
         # Essaie d'abord de réutiliser le lanceur fourni par le paquet.
         system_apps = Path("/usr/share/applications")
@@ -1103,6 +1145,12 @@ Categories=Utility;
         # Certains paquets (par exemple htop) n'ont pas de lanceur graphique.
         commands = {
             "nextcloud-desktop": ("nextcloud", "applications-internet", False),
+            "evince": ("evince", "org.gnome.Evince", False),
+            "file-roller": ("file-roller", "org.gnome.FileRoller", False),
+            "meld": ("meld", "meld", False),
+            "mousepad": ("mousepad", "accessories-text-editor", False),
+            "galculator": ("galculator", "accessories-calculator", False),
+            "shotwell": ("shotwell", "shotwell", False),
             "vlc": ("vlc", "vlc", False),
             "libreoffice": ("libreoffice", "libreoffice-startcenter", False),
             "thonny": ("thonny", "thonny", False),
@@ -1238,25 +1286,26 @@ Categories=Utility;
             except Exception as error:
                 messagebox.showerror("Ouverture impossible", str(error))
             return
-        if kind == "chromium_app":
+        if kind == "google_webapp":
             chromium = shutil.which("chromium") or shutil.which("chromium-browser")
             if not chromium:
                 messagebox.showerror(
                     "Chromium introuvable",
-                    "Cette Web App nécessite Chromium. Installe Chromium depuis les dépôts de Raspberry Pi OS, puis réessaie.")
+                    "Ces applications Google nécessitent Chromium. Installe-le depuis les dépôts "
+                    "de Raspberry Pi OS, puis réessaie.")
                 return
             try:
-                subprocess.Popen([chromium, "--app=" + target])
-                if app_name == "YouTube":
-                    messagebox.showinfo(
-                        "Conseil pour YouTube",
-                        "YouTube est ouvert dans une fenêtre dédiée.\n\n"
-                        "Si la lecture vidéo est saccadée, tu peux essayer l'extension h264ify "
-                        "depuis le Chrome Web Store, si elle est compatible avec ta version de Chromium. "
-                        "Elle ne garantit pas l'accélération matérielle : le résultat dépend du navigateur, "
-                        "des codecs et du modèle de Raspberry Pi.")
+                self.create_google_webapp_shortcut(app_name, target, logo, chromium)
+                profile = Path.home() / ".config" / "raspberry-store-webapps" / logo
+                subprocess.Popen([chromium, "--app=" + target, "--user-data-dir=" + str(profile)])
+                messagebox.showinfo(
+                    "Application Google ajoutée",
+                    app_name + " a été ajouté comme application Web indépendante.\\n\\n"
+                    "Un raccourci a été créé sur le bureau et dans le menu des applications. "
+                    "Ta connexion sera conservée dans son profil dédié.\\n\\n"
+                    "Ce n'est pas une application Linux native : Google fournit ici son service Web.")
             except Exception as error:
-                messagebox.showerror("Ouverture impossible", str(error))
+                messagebox.showerror("Installation impossible", str(error))
             return
         if kind == "web":
             try:
