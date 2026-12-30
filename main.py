@@ -1064,6 +1064,8 @@ Categories=Utility;
             return "Google"
         if "notability" in name:
             return "Productivité"
+        if any(word in name for word in ("molotov", "france.tv", "tf1+", "m6+", "arte.tv", "pluto tv")):
+            return "TV & streaming"
         if "whatsapp" in name:
             return "Communication"
         if any(word in name for word in ("scratch", "godot", "turbowarp", "thonny", "geany", "ollama")):
@@ -1101,6 +1103,12 @@ Categories=Utility;
 
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
+            ("Molotov", "Regarder des chaînes de télévision en direct, des programmes en replay et des contenus à la demande. Offre gratuite et options payantes selon les chaînes.", "webapp", "https://www.molotov.tv/", "molotov"),
+            ("france.tv", "Regarder gratuitement les chaînes et programmes de France Télévisions en direct et en replay.", "webapp", "https://www.france.tv/", "france-tv"),
+            ("TF1+", "Plateforme officielle du groupe TF1 : séries, films, divertissements et programmes en streaming. Catalogue et accès selon les conditions du service.", "webapp", "https://www.tf1.fr/", "tf1-plus"),
+            ("M6+", "Regarder les programmes du groupe M6 en direct, en replay et à la demande. Certaines chaînes ou fonctions peuvent dépendre de l’offre.", "webapp", "https://www.m6.fr/", "m6-plus"),
+            ("ARTE.tv", "Regarder gratuitement des documentaires, films, séries et émissions, en direct ou en replay.", "webapp", "https://www.arte.tv/fr/", "arte"),
+            ("Pluto TV", "Service gratuit financé par la publicité : chaînes en direct et programmes à la demande. Le catalogue dépend du pays.", "webapp", "https://pluto.tv/fr/", "pluto-tv"),
             ("SuperTuxKart", "Jeu de course en 3D avec des circuits et des personnages amusants. Peut être exigeant sur Raspberry Pi 4 : baisse les détails graphiques si nécessaire.", "apt", "supertuxkart", "supertuxkart"),
             ("SuperTux", "Jeu de plateforme 2D avec Tux, adapté aux petites configurations.", "apt", "supertux", "supertux"),
             ("0 A.D.", "Jeu de stratégie en temps réel dans l’Antiquité, jouable en multijoueur en réseau. Jeu assez lourd : les performances dépendent des réglages et de la scène.", "apt", "0ad", "0ad"),
@@ -1178,7 +1186,7 @@ Categories=Utility;
         self.recommended_category = tk.StringVar(value="Toutes")
         category_picker = ttk.Combobox(
             filter_row, textvariable=self.recommended_category, state="readonly",
-            values=("Toutes", "Jeux", "Communication", "Google", "Création & code", "Multimédia",
+            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Google", "Création & code", "Multimédia",
                     "Productivité", "Outils système", "Internet & services"),
             width=22)
         category_picker.pack(side="left")
@@ -1293,6 +1301,12 @@ Categories=Utility;
             "godot": ["godot", "godot-engine"],
             "ollama": ["ollama"],
             "youtube": ["youtube"],
+            "molotov": ["molotov"],
+            "france-tv": ["france-tv"],
+            "tf1-plus": ["tf1"],
+            "m6-plus": ["m6"],
+            "arte": ["arte"],
+            "pluto-tv": ["pluto-tv"],
             "gmail": ["gmail"],
             "google-drive": ["google-drive"],
             "google-docs": ["google-docs"],
@@ -1346,6 +1360,9 @@ Categories=Utility;
             for name in names
         ]
         domains = {
+            "molotov": "molotov.tv", "france-tv": "france.tv",
+            "tf1-plus": "tf1.fr", "m6-plus": "m6.fr", "arte": "arte.tv",
+            "pluto-tv": "pluto.tv",
             "youtube": "youtube.com", "gmail": "mail.google.com",
             "google-drive": "drive.google.com", "google-docs": "docs.google.com",
             "google-sheets": "sheets.google.com", "google-slides": "slides.google.com",
