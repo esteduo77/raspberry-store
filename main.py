@@ -1074,6 +1074,10 @@ Categories=Utility;
         # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
+            ("Pi-hole", "Bloqueur de publicités et de traqueurs au niveau du réseau. Ouvre la documentation officielle : l'installation et les paramètres DNS doivent être préparés avec l'administrateur du réseau.", "web", "https://docs.pi-hole.net/", "pihole"),
+            ("Inkscape", "Créer des illustrations et des dessins vectoriels.", "apt", "inkscape", "inkscape"),
+            ("Kodi", "Centre multimédia pour organiser et lire tes médias.", "apt", "kodi", "kodi"),
+            ("KiCad", "Concevoir des circuits électroniques et des circuits imprimés.", "apt", "kicad", "kicad"),
             ("Scratch Link pour Linux", "Installer un service Bluetooth LE pour connecter Scratch à certains appareils compatibles, notamment micro:bit.", "pyscrlink", "", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
@@ -1181,6 +1185,10 @@ Categories=Utility;
         # Plusieurs noms sont essayés pour couvrir les variantes du catalogue d'icônes.
         aliases = {
             "raspberry-pi": ["raspberry-pi"],
+            "pihole": ["pi-hole", "pihole"],
+            "inkscape": ["inkscape"],
+            "kodi": ["kodi"],
+            "kicad": ["kicad"],
             "scratch": ["scratch"],
             "nextcloud": ["nextcloud"],
             "home-assistant": ["home-assistant"],
@@ -1338,6 +1346,9 @@ Categories=Utility;
         # Certains paquets (par exemple htop) n'ont pas de lanceur graphique.
         commands = {
             "nextcloud-desktop": ("nextcloud", "applications-internet", False),
+            "inkscape": ("inkscape", "org.inkscape.Inkscape", False),
+            "kodi": ("kodi", "kodi", False),
+            "kicad": ("kicad", "kicad", False),
             "evince": ("evince", "org.gnome.Evince", False),
             "file-roller": ("file-roller", "org.gnome.FileRoller", False),
             "meld": ("meld", "meld", False),
