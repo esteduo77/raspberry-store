@@ -1066,6 +1066,16 @@ Categories=Utility;
             return "Productivité"
         if any(word in name for word in ("molotov", "france.tv", "tf1+", "m6+", "arte.tv", "pluto tv")):
             return "TV & streaming"
+        if any(word in name for word in ("telegram", "discord", "signal", "jitsi", "mastodon", "reddit")):
+            return "Communication"
+        if any(word in name for word in ("khan academy", "phet", "geogebra", "openclassrooms", "mdn", "code.org", "gcompris", "ktouch", "modding book")):
+            return "Éducation"
+        if any(word in name for word in ("blender", "pinta", "darktable", "krita", "obs studio", "kdenlive", "freecad", "sweet home")):
+            return "Création & code"
+        if any(word in name for word in ("rhythmbox", "calibre", "foliate", "brasero")):
+            return "Multimédia"
+        if any(word in name for word in ("marble", "speedtest", "cloudflare", "w3schools", "tinkercad", "arduino", "chromium", "thunderbird")):
+            return "Internet & services"
         if "whatsapp" in name:
             return "Communication"
         if any(word in name for word in ("scratch", "godot", "turbowarp", "thonny", "geany", "ollama")):
@@ -1167,6 +1177,41 @@ Categories=Utility;
             ("Gestionnaire de disques", "Consulter les disques et périphériques de stockage connectés.", "apt", "gnome-disk-utility", "gnome-disks"),
             ("Cartes", "Consulter des cartes et rechercher des lieux avec OpenStreetMap.", "web", "https://www.openstreetmap.org/", "openstreetmap"),
             ("Wikipédia", "Consulter l’encyclopédie libre dans une fenêtre dédiée.", "google_webapp", "https://fr.wikipedia.org/", "wikipedia"),
+            ("Chromium", "Navigateur web open source pour consulter les sites et applications en ligne.", "apt", "chromium", "chromium"),
+            ("Thunderbird", "Gérer plusieurs comptes e-mail et calendriers dans une application de bureau.", "apt", "thunderbird", "thunderbird"),
+            ("Telegram Web", "Envoyer des messages et partager des fichiers depuis le service officiel Telegram Web.", "webapp", "https://web.telegram.org/", "telegram"),
+            ("Discord", "Rejoindre des communautés et discuter par texte ou voix depuis le site officiel.", "webapp", "https://discord.com/app", "discord"),
+            ("Signal", "Consulter le service officiel Signal et ses informations de compatibilité.", "web", "https://signal.org/", "signal"),
+            ("Jitsi Meet", "Organiser des visioconférences directement dans le navigateur, sans installer de client.", "webapp", "https://meet.jit.si/", "jitsi"),
+            ("Mastodon", "Découvrir le réseau social décentralisé et choisir un serveur public.", "web", "https://joinmastodon.org/", "mastodon"),
+            ("Reddit", "Explorer des communautés et discussions sur de nombreux sujets.", "webapp", "https://www.reddit.com/", "reddit"),
+            ("Khan Academy", "Apprendre les mathématiques, les sciences et d'autres matières avec des cours gratuits.", "webapp", "https://fr.khanacademy.org/", "khan-academy"),
+            ("PhET", "Manipuler des simulations interactives pour apprendre les sciences et les mathématiques.", "web", "https://phet.colorado.edu/fr/", "phet"),
+            ("GeoGebra", "Explorer la géométrie, l'algèbre, les graphiques et les mathématiques interactives.", "webapp", "https://www.geogebra.org/", "geogebra"),
+            ("OpenClassrooms", "Suivre des cours et parcours d'apprentissage en ligne.", "web", "https://openclassrooms.com/fr/", "openclassrooms"),
+            ("MDN Web Docs", "Consulter la documentation de référence pour HTML, CSS et JavaScript.", "web", "https://developer.mozilla.org/fr/", "mdn"),
+            ("Code.org", "Apprendre les bases de la programmation avec des activités guidées.", "web", "https://code.org/", "code-org"),
+            ("Blender", "Créer des scènes 3D, animations et rendus. Logiciel exigeant : performances limitées possibles sur Pi 4.", "apt", "blender", "blender"),
+            ("Pinta", "Dessiner et retoucher simplement des images avec des outils accessibles.", "apt", "pinta", "pinta"),
+            ("Darktable", "Organiser et développer des photographies, notamment au format RAW.", "apt", "darktable", "darktable"),
+            ("Krita", "Dessiner et peindre numériquement avec des outils de création.", "apt", "krita", "krita"),
+            ("OBS Studio", "Enregistrer l'écran et produire des scènes vidéo. Encodage et performances limités sur Pi 4.", "apt", "obs-studio", "obs"),
+            ("Rhythmbox", "Organiser et écouter une bibliothèque musicale locale.", "apt", "rhythmbox", "rhythmbox"),
+            ("Calibre", "Classer et lire une bibliothèque de livres numériques.", "apt", "calibre", "calibre"),
+            ("Foliate", "Lire des livres numériques EPUB dans une interface simple.", "apt", "foliate", "foliate"),
+            ("Brasero", "Créer des projets de gravure lorsque le Raspberry Pi dispose d'un graveur compatible.", "apt", "brasero", "brasero"),
+            ("Kdenlive", "Monter des vidéos avec une timeline multipiste. Le montage peut être lent sur Raspberry Pi 4.", "apt", "kdenlive", "kdenlive"),
+            ("FreeCAD", "Concevoir des pièces et objets en 3D avec des outils de CAO.", "apt", "freecad", "freecad"),
+            ("Sweet Home 3D", "Aménager des pièces et créer des plans d'intérieur en 2D et 3D.", "apt", "sweethome3d", "sweethome3d"),
+            ("Marble", "Explorer un globe virtuel, des cartes et des informations géographiques.", "apt", "marble", "marble"),
+            ("KTouch", "S'entraîner à la dactylographie et améliorer sa vitesse de frappe.", "apt", "ktouch", "ktouch"),
+            ("GCompris", "Découvrir des activités éducatives variées pour apprendre en s'amusant.", "apt", "gcompris", "gcompris"),
+            ("Minetest Modding Book", "Apprendre à créer des mods et contenus pour les mondes Luanti.", "web", "https://rubenwardy.com/minetest_modding_book/", "luanti-book"),
+            ("Speedtest", "Mesurer la qualité de sa connexion Internet depuis le navigateur.", "webapp", "https://www.speedtest.net/", "speedtest"),
+            ("Cloudflare Radar", "Consulter des informations publiques sur le trafic et les tendances d'Internet.", "web", "https://radar.cloudflare.com/", "cloudflare"),
+            ("W3Schools", "Apprendre et tester des exemples de développement web.", "web", "https://www.w3schools.com/", "w3schools"),
+            ("Tinkercad", "Créer des modèles 3D et découvrir la conception électronique dans le navigateur.", "webapp", "https://www.tinkercad.com/", "tinkercad"),
+            ("Arduino", "Consulter l'environnement et les ressources officielles pour programmer des cartes Arduino.", "web", "https://www.arduino.cc/", "arduino"),
         ]
 
         toolbar = tk.Frame(p, bg="#f5f6f8")
@@ -1186,7 +1231,7 @@ Categories=Utility;
         self.recommended_category = tk.StringVar(value="Toutes")
         category_picker = ttk.Combobox(
             filter_row, textvariable=self.recommended_category, state="readonly",
-            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Google", "Création & code", "Multimédia",
+            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Éducation", "Google", "Création & code", "Multimédia",
                     "Productivité", "Outils système", "Internet & services"),
             width=22)
         category_picker.pack(side="left")
