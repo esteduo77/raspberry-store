@@ -1063,23 +1063,60 @@ Categories=Utility;
             self.recommended_empty_label.pack_forget()
 
     def recommended_logo_urls(self, slug):
-        urls = [
-            "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + slug + ".png"
-        ]
-        # Certains services Google ne sont pas présents dans toutes les versions du catalogue.
-        google_domains = {
-            "youtube": "youtube.com",
-            "gmail": "mail.google.com",
-            "google-drive": "drive.google.com",
-            "google-docs": "docs.google.com",
-            "google-sheets": "sheets.google.com",
-            "google-slides": "slides.google.com",
-            "google-calendar": "calendar.google.com",
-            "google-meet": "meet.google.com",
-            "google-keep": "keep.google.com",
-            "google-photos": "photos.google.com",
+        # Plusieurs noms sont essayés pour couvrir les variantes du catalogue d'icônes.
+        aliases = {
+            "raspberry-pi": ["raspberry-pi"],
+            "scratch": ["scratch"],
+            "nextcloud": ["nextcloud"],
+            "home-assistant": ["home-assistant"],
+            "turbowarp": ["turbowarp"],
+            "godot": ["godot", "godot-engine"],
+            "ollama": ["ollama"],
+            "youtube": ["youtube"],
+            "gmail": ["gmail"],
+            "google-drive": ["google-drive"],
+            "google-docs": ["google-docs"],
+            "google-sheets": ["google-sheets"],
+            "google-slides": ["google-slides"],
+            "google-calendar": ["google-calendar"],
+            "google-meet": ["google-meet"],
+            "google-keep": ["google-keep"],
+            "google-photos": ["google-photos"],
+            "minecraft": ["minecraft"],
+            "vlc": ["vlc"],
+            "libreoffice": ["libreoffice"],
+            "thonny": ["thonny"],
+            "audacity": ["audacity"],
+            "filezilla": ["filezilla"],
+            "gimp": ["gimp"],
+            "gparted": ["gparted"],
+            "keepassxc": ["keepassxc"],
+            "remmina": ["remmina"],
+            "htop": ["htop"],
+            "geany": ["geany"],
+            "synaptic": ["synaptic"],
+            "evince": ["evince"],
+            "file-roller": ["file-roller"],
+            "meld": ["meld"],
+            "mousepad": ["mousepad"],
+            "galculator": ["galculator"],
+            "shotwell": ["shotwell"],
         }
-        domain = google_domains.get(slug)
+        names = aliases.get(slug, [slug])
+        urls = [
+            "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + name + ".png"
+            for name in names
+        ]
+        domains = {
+            "youtube": "youtube.com", "gmail": "mail.google.com",
+            "google-drive": "drive.google.com", "google-docs": "docs.google.com",
+            "google-sheets": "sheets.google.com", "google-slides": "slides.google.com",
+            "google-calendar": "calendar.google.com", "google-meet": "meet.google.com",
+            "google-keep": "keep.google.com", "google-photos": "photos.google.com",
+            "ollama": "ollama.com", "minecraft": "minecraft.net",
+            "home-assistant": "home-assistant.io", "turbowarp": "turbowarp.org",
+        }
+        domain = domains.get(slug)
         if domain:
             urls.append("https://www.google.com/s2/favicons?domain=" + domain + "&sz=128")
         return urls
