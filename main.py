@@ -1056,22 +1056,39 @@ Categories=Utility;
         self.install_status.config(text="Fichier conservé : " + name, fg="#777777")
         messagebox.showinfo("Format non installable ici", detail)
 
+    def recommended_category_for(self, app_name, kind):
+        name = app_name.casefold()
+        if any(word in name for word in ("google", "youtube", "gmail")):
+            return "Google"
+        if any(word in name for word in ("scratch", "godot", "turbowarp", "thonny", "geany", "ollama")):
+            return "Création & code"
+        if any(word in name for word in ("vlc", "kodi", "audacity", "shotwell", "photos")):
+            return "Multimédia"
+        if any(word in name for word in ("libreoffice", "nextcloud", "keepass", "filezilla", "remmina", "home assistant")):
+            return "Productivité"
+        if any(word in name for word in ("gimp", "inkscape", "kicad", "meld", "mousepad")):
+            return "Création & code"
+        if any(word in name for word in ("gparted", "synaptic", "htop", "calculatrice", "archives", "visionneur")):
+            return "Outils système"
+        if any(word in name for word in ("minecraft", "raspberry store", "pi-hole")):
+            return "Internet & services"
+        return "Productivité" if kind in ("apt", "flatpak") else "Internet & services"
+
     def build_recommended_tab(self):
         p = self.recommended_tab
-        self.title(p, "Applications recommandées")
-        tk.Label(p, text="Choisis une application pour découvrir son utilité.",
-                 bg="white", fg="#555555", font=("Arial", 10)).pack(pady=(0, 10))
+        p.configure(bg="#f5f6f8")
 
-        search_bar = tk.Frame(p, bg="white")
-        search_bar.pack(fill="x", padx=15, pady=(0, 8))
-        tk.Label(search_bar, text="Rechercher :", bg="white",
-                 fg="#555555", font=("Arial", 10)).pack(side="left", padx=(0, 8))
-        self.recommended_search = tk.StringVar()
-        search_entry = ttk.Entry(search_bar, textvariable=self.recommended_search)
-        search_entry.pack(side="left", fill="x", expand=True)
-        self.recommended_search.trace_add("write", self.filter_recommended_apps)
+        # En-tête inspiré des boutiques d'applications modernes.
+        hero = tk.Frame(p, bg="#e52535", height=112)
+        hero.pack(fill="x")
+        hero.pack_propagate(False)
+        tk.Label(hero, text="Découvre tes prochaines applications",
+                 bg="#e52535", fg="white",
+                 font=("Arial", 19, "bold")).pack(anchor="w", padx=22, pady=(17, 2))
+        tk.Label(hero, text="Des outils sélectionnés pour ton Raspberry Pi",
+                 bg="#e52535", fg="#ffe9eb",
+                 font=("Arial", 10)).pack(anchor="w", padx=23)
 
-        # Nom, description, type, cible, identifiant du logo.
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
             ("Pi-hole", "Bloqueur de publicités et de traqueurs au niveau du réseau. Ouvre la documentation officielle : l'installation et les paramètres DNS doivent être préparés avec l'administrateur du réseau.", "web", "https://docs.pi-hole.net/", "pihole"),
@@ -1115,11 +1132,38 @@ Categories=Utility;
             ("Shotwell", "Classer et parcourir une collection de photos.", "apt", "shotwell", "shotwell"),
         ]
 
-        container = tk.Frame(p, bg="white")
-        container.pack(fill="both", expand=True, padx=10, pady=4)
-        canvas = tk.Canvas(container, bg="white", highlightthickness=0)
+        toolbar = tk.Frame(p, bg="#f5f6f8")
+        toolbar.pack(fill="x", padx=16, pady=(12, 8))
+        tk.Label(toolbar, text="Rechercher une application",
+                 bg="#f5f6f8", fg="#333333",
+                 font=("Arial", 10, "bold")).pack(anchor="w")
+        self.recommended_search = tk.StringVar()
+        search_entry = ttk.Entry(toolbar, textvariable=self.recommended_search)
+        search_entry.pack(fill="x", pady=(5, 9), ipady=5)
+        self.recommended_search.trace_add("write", self.filter_recommended_apps)
+
+        filter_row = tk.Frame(toolbar, bg="#f5f6f8")
+        filter_row.pack(fill="x")
+        tk.Label(filter_row, text="Catégorie", bg="#f5f6f8",
+                 fg="#555555", font=("Arial", 9)).pack(side="left", padx=(0, 8))
+        self.recommended_category = tk.StringVar(value="Toutes")
+        category_picker = ttk.Combobox(
+            filter_row, textvariable=self.recommended_category, state="readonly",
+            values=("Toutes", "Google", "Création & code", "Multimédia",
+                    "Productivité", "Outils système", "Internet & services"),
+            width=22)
+        category_picker.pack(side="left")
+        category_picker.bind("<<ComboboxSelected>>", self.filter_recommended_apps)
+        self.recommended_count = tk.Label(
+            filter_row, text="", bg="#f5f6f8", fg="#777777",
+            font=("Arial", 9))
+        self.recommended_count.pack(side="right")
+
+        container = tk.Frame(p, bg="#f5f6f8")
+        container.pack(fill="both", expand=True, padx=10, pady=(0, 5))
+        canvas = tk.Canvas(container, bg="#f5f6f8", highlightthickness=0)
         scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
-        self.recommended_cards = tk.Frame(canvas, bg="white")
+        self.recommended_cards = tk.Frame(canvas, bg="#f5f6f8")
         self.recommended_cards.bind(
             "<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas_window = canvas.create_window((0, 0), window=self.recommended_cards, anchor="nw")
@@ -1130,56 +1174,80 @@ Categories=Utility;
 
         self.recommended_images = []
         self.recommended_card_entries = []
+        self.recommended_card_widgets = []
         for index, (app_name, description, kind, target, logo) in enumerate(self.recommended_apps):
-            card = tk.Frame(self.recommended_cards, bg="white",
-                            highlightbackground="#e7e7e7", highlightthickness=1)
-            card.pack(fill="x", padx=5, pady=6)
-            self.recommended_card_entries.append(
-                (card, (app_name + " " + description + " " + kind + " " + target).casefold()))
-            logo_box = tk.Frame(card, bg="#f5f5f5", width=58, height=58)
-            logo_box.pack(side="left", padx=12, pady=10)
+            category = self.recommended_category_for(app_name, kind)
+            card = tk.Frame(
+                self.recommended_cards, bg="white",
+                highlightbackground="#e2e4e8", highlightthickness=1)
+            card.grid_columnconfigure(1, weight=1)
+            logo_box = tk.Frame(card, bg="#f1f2f5", width=54, height=54)
+            logo_box.grid(row=0, column=0, rowspan=2, padx=(10, 7), pady=11, sticky="nw")
             logo_box.pack_propagate(False)
-            logo_label = tk.Label(logo_box, text=app_name[:1].upper(), bg="#f5f5f5",
-                                  fg="#e52535", font=("Arial", 22, "bold"))
+            logo_label = tk.Label(
+                logo_box, text=app_name[:1].upper(), bg="#f1f2f5",
+                fg="#e52535", font=("Arial", 20, "bold"))
             logo_label.pack(expand=True, fill="both")
             self.load_recommended_logo(logo, logo_label, app_name[:1].upper())
 
-            text_box = tk.Frame(card, bg="white")
-            text_box.pack(side="left", fill="both", expand=True, padx=(2, 8), pady=9)
-            tk.Label(text_box, text=app_name, bg="white", fg="#222222",
-                     font=("Arial", 11, "bold"), anchor="w").pack(fill="x")
-            tk.Label(text_box, text=description, bg="white", fg="#666666",
-                     font=("Arial", 9), anchor="w", justify="left",
-                     wraplength=330).pack(fill="x", pady=(3, 0))
+            title_label = tk.Label(
+                card, text=app_name, bg="white", fg="#202124",
+                font=("Arial", 10, "bold"), anchor="w")
+            title_label.grid(row=0, column=1, sticky="ew", padx=(0, 8), pady=(10, 1))
+            category_label = tk.Label(
+                card, text=category, bg="white", fg="#e52535",
+                font=("Arial", 8, "bold"), anchor="w")
+            category_label.grid(row=1, column=1, sticky="ew", padx=(0, 8))
+            description_label = tk.Label(
+                card, text=description, bg="white", fg="#666666",
+                font=("Arial", 8), anchor="w", justify="left",
+                wraplength=230)
+            description_label.grid(row=2, column=0, columnspan=3,
+                                   sticky="ew", padx=11, pady=(0, 8))
             action = "Ouvrir" if kind in ("web", "local") else "Installer"
-            tk.Button(card, text=action,
-                      command=partial(self.install_recommended, index),
-                      bg="#e52535", fg="white", activebackground="#c91d2b",
-                      font=("Arial", 9, "bold"), relief="flat",
-                      padx=12, pady=8).pack(side="right", padx=12, pady=12)
+            action_button = tk.Button(
+                card, text=action, command=partial(self.install_recommended, index),
+                bg="#e52535", fg="white", activebackground="#c91d2b",
+                activeforeground="white", font=("Arial", 9, "bold"),
+                relief="flat", padx=10, pady=5)
+            action_button.grid(row=3, column=0, columnspan=3,
+                               sticky="ew", padx=10, pady=(0, 10))
+            searchable = (app_name + " " + description + " " + kind + " " +
+                          target + " " + category).casefold()
+            self.recommended_card_entries.append((card, searchable, category))
+            self.recommended_card_widgets.append(card)
 
-        tk.Label(p, text="Les logiciels installés sont ajoutés au bureau de cet utilisateur. "
-                         "Home Assistant doit déjà fonctionner sur ton réseau.",
-                 bg="white", fg="#777777", font=("Arial", 9),
-                 wraplength=560, justify="center").pack(pady=(7, 8))
+        tk.Label(
+            p, text="Les logiciels installés sont ajoutés au bureau de cet utilisateur. "
+                    "Home Assistant doit déjà fonctionner sur ton réseau.",
+            bg="#f5f6f8", fg="#777777", font=("Arial", 8),
+            wraplength=560, justify="center").pack(pady=(2, 7))
+        self.filter_recommended_apps()
 
     def filter_recommended_apps(self, *_):
         query = self.recommended_search.get().strip().casefold()
+        category = self.recommended_category.get()
         visible = 0
-        for card, searchable_text in self.recommended_card_entries:
-            card.pack_forget()
-            if not query or query in searchable_text:
-                card.pack(fill="x", padx=5, pady=6)
+        for card, searchable_text, card_category in self.recommended_card_entries:
+            card.grid_forget()
+            matches_query = not query or query in searchable_text
+            matches_category = category == "Toutes" or category == card_category
+            if matches_query and matches_category:
+                row, column = divmod(visible, 2)
+                card.grid(row=row, column=column, sticky="nsew",
+                          padx=5, pady=5)
+                self.recommended_cards.grid_columnconfigure(column, weight=1, uniform="appcards")
                 visible += 1
+        self.recommended_count.config(text=f"{visible} application(s)")
         if visible == 0:
             if not hasattr(self, "recommended_empty_label"):
                 self.recommended_empty_label = tk.Label(
                     self.recommended_cards,
-                    text="Aucune application ne correspond à cette recherche.",
-                    bg="white", fg="#777777", font=("Arial", 10))
-            self.recommended_empty_label.pack(pady=25)
+                    text="Aucune application ne correspond à ces filtres.",
+                    bg="#f5f6f8", fg="#777777", font=("Arial", 10))
+            self.recommended_empty_label.grid(row=0, column=0, columnspan=2, pady=25)
         elif hasattr(self, "recommended_empty_label"):
-            self.recommended_empty_label.pack_forget()
+            self.recommended_empty_label.grid_forget()
 
     def recommended_logo_urls(self, slug):
         # Plusieurs noms sont essayés pour couvrir les variantes du catalogue d'icônes.
