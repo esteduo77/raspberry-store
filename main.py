@@ -1068,6 +1068,10 @@ Categories=Utility;
             return "Productivité"
         if any(word in name for word in ("gimp", "inkscape", "kicad", "meld", "mousepad")):
             return "Création & code"
+        if any(word in name for word in ("stellarium", "cheese", "shotwell", "vlc", "kodi", "audacity", "photos")):
+            return "Multimédia"
+        if any(word in name for word in ("transmission", "syncthing", "openstreetmap", "wikipedia")):
+            return "Internet & services"
         if any(word in name for word in ("gparted", "synaptic", "htop", "calculatrice", "archives", "visionneur")):
             return "Outils système"
         if any(word in name for word in ("minecraft", "raspberry store", "pi-hole")):
@@ -1130,6 +1134,14 @@ Categories=Utility;
             ("Mousepad", "Éditer rapidement des fichiers texte et du code.", "apt", "mousepad", "mousepad"),
             ("Calculatrice avancée", "Effectuer des calculs scientifiques avec Galculator.", "apt", "galculator", "galculator"),
             ("Shotwell", "Classer et parcourir une collection de photos.", "apt", "shotwell", "shotwell"),
+            ("Transmission", "Télécharger et gérer des fichiers torrent depuis une interface simple. Utilise-le uniquement pour des contenus que tu as le droit de télécharger.", "apt", "transmission-gtk", "transmission"),
+            ("Syncthing", "Synchroniser directement des dossiers entre tes propres appareils, sans service cloud central.", "apt", "syncthing", "syncthing"),
+            ("Stellarium", "Explorer le ciel et observer une carte réaliste des étoiles et des planètes.", "apt", "stellarium", "stellarium"),
+            ("Cheese", "Prendre des photos et enregistrer des vidéos avec une webcam compatible.", "apt", "cheese", "cheese"),
+            ("Analyseur d’utilisation des disques", "Visualiser l’espace occupé par les dossiers et fichiers.", "apt", "baobab", "baobab"),
+            ("Gestionnaire de disques", "Consulter les disques et périphériques de stockage connectés.", "apt", "gnome-disk-utility", "gnome-disks"),
+            ("Cartes", "Consulter des cartes et rechercher des lieux avec OpenStreetMap.", "web", "https://www.openstreetmap.org/", "openstreetmap"),
+            ("Wikipédia", "Consulter l’encyclopédie libre dans une fenêtre dédiée.", "google_webapp", "https://fr.wikipedia.org/", "wikipedia"),
         ]
 
         toolbar = tk.Frame(p, bg="#f5f6f8")
@@ -1292,6 +1304,14 @@ Categories=Utility;
             "mousepad": ["mousepad"],
             "galculator": ["galculator"],
             "shotwell": ["shotwell"],
+            "transmission": ["transmission"],
+            "syncthing": ["syncthing"],
+            "stellarium": ["stellarium"],
+            "cheese": ["cheese"],
+            "baobab": ["baobab"],
+            "gnome-disks": ["gnome-disks"],
+            "openstreetmap": ["openstreetmap"],
+            "wikipedia": ["wikipedia"],
         }
         names = aliases.get(slug, [slug])
         urls = [
