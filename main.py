@@ -284,7 +284,7 @@ class RaspberryStore:
                 remote_sha = remote_info.get("sha", "")
                 local_data = local_file.read_bytes()
                 local_sha = hashlib.sha1(
-                    b"blob " + str(len(local_data)).encode("ascii") + b"\\0" + local_data
+                    b"blob " + str(len(local_data)).encode("ascii") + b"\0" + local_data
                 ).hexdigest()
                 if not remote_sha or remote_sha == local_sha:
                     return
