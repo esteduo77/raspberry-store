@@ -2,6 +2,7 @@
 """Raspberry Store — installateur local d'applications web pour Raspberry Pi OS."""
 
 import json
+import hashlib
 import re
 import shutil
 import subprocess
@@ -265,7 +266,63 @@ class RaspberryStore:
         self.refresh_existing_web_launchers()
         # Recherche GitHub automatique au démarrage, sans bloquer la fenêtre.
         self.root.after(1200, self.check_github_updates_on_start)
+        self.root.after(1800, self.check_store_self_update)
 
+
+    def check_store_self_update(self):
+        """Compare le fichier local au fichier main.py publié sur GitHub."""
+        local_file = Path(__file__).resolve()
+        api_url = "https://api.github.com/repos/esteduo77/raspberry-store/contents/main.py?ref=main"
+
+        def worker():
+            try:
+                request = urllib.request.Request(
+                    api_url, headers={"User-Agent": "Raspberry-Store",
+                                      "Accept": "application/vnd.github+json"})
+                with urllib.request.urlopen(request, timeout=15) as response:
+                    remote_info = json.loads(response.read().decode("utf-8"))
+                remote_sha = remote_info.get("sha", "")
+                local_data = local_file.read_bytes()
+                local_sha = hashlib.sha1(
+                    b"blob " + str(len(local_data)).encode("ascii") + b"\\0" + local_data
+                ).hexdigest()
+                if not remote_sha or remote_sha == local_sha:
+                    return
+
+                def ask_update():
+                    if not messagebox.askyesno(
+                            "Mise à jour de Raspberry Store",
+                            "Une nouvelle version de Raspberry Store est disponible sur GitHub.\\n\\n"
+                            "Veux-tu télécharger et installer cette version maintenant ?"):
+                        return
+                    try:
+                        raw_url = "https://raw.githubusercontent.com/esteduo77/raspberry-store/main/main.py"
+                        download_request = urllib.request.Request(
+                            raw_url, headers={"User-Agent": "Raspberry-Store"})
+                        with urllib.request.urlopen(download_request, timeout=45) as response:
+                            new_data = response.read()
+                        if not new_data.startswith(b"#!/usr/bin/env python3"):
+                            raise RuntimeError("Le fichier reçu ne ressemble pas au programme attendu.")
+                        temp_file = local_file.with_name(local_file.name + ".update.tmp")
+                        temp_file.write_bytes(new_data)
+                        temp_file.chmod(0o755)
+                        temp_file.replace(local_file)
+                        messagebox.showinfo(
+                            "Mise à jour téléchargée",
+                            "Raspberry Store a été mis à jour sur le disque.\\n\\n"
+                            "Ferme puis rouvre Raspberry Store pour utiliser la nouvelle version.")
+                    except Exception as error:
+                        messagebox.showerror("Mise à jour impossible", str(error))
+
+                try:
+                    self.root.after(0, ask_update)
+                except tk.TclError:
+                    pass
+            except Exception:
+                # Une panne réseau ou une limite GitHub ne doit pas empêcher le Store de s'ouvrir.
+                return
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def check_github_updates_on_start(self):
         """Recherche uniquement les mises à jour GitHub des applications suivies."""
