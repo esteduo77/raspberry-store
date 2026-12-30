@@ -1060,6 +1060,10 @@ Categories=Utility;
         name = app_name.casefold()
         if any(word in name for word in ("google", "youtube", "gmail")):
             return "Google"
+        if "notability" in name:
+            return "Productivité"
+        if "whatsapp" in name:
+            return "Communication"
         if any(word in name for word in ("scratch", "godot", "turbowarp", "thonny", "geany", "ollama")):
             return "Création & code"
         if any(word in name for word in ("vlc", "kodi", "audacity", "shotwell", "photos")):
@@ -1287,6 +1291,8 @@ Categories=Utility;
             "google-meet": ["google-meet"],
             "google-keep": ["google-keep"],
             "google-photos": ["google-photos"],
+            "whatsapp": ["whatsapp"],
+            "notability": ["notability"],
             "minecraft": ["minecraft"],
             "vlc": ["vlc"],
             "libreoffice": ["libreoffice"],
