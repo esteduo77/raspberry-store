@@ -963,6 +963,8 @@ Categories=Utility;
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
             ("TurboWarp Desktop", "Véritable éditeur de bureau pour créer des jeux et animations Scratch, installé depuis Flathub (ARM64 compatible).", "flatpak", "org.turbowarp.TurboWarp", "turbowarp"),
+            ("Godot Engine", "Moteur de création de jeux 2D et 3D. Version ARM64 disponible via Flathub ; privilégie le rendu Compatibility sur Raspberry Pi 4.", "flatpak", "org.godotengine.Godot", "godot"),
+            ("Ollama — IA locale légère", "Lance de petits modèles d’intelligence artificielle localement. Sur Raspberry Pi 4 avec 4 Go, les réponses peuvent être lentes et seuls de très petits modèles sont adaptés. Ouvre le guide officiel d’installation ARM64.", "web", "https://ollama.com/download/linux", "ollama"),
             ("YouTube", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://www.youtube.com/", "youtube"),
             ("Gmail", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://mail.google.com/", "gmail"),
             ("Google Drive", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://drive.google.com/", "google-drive"),
