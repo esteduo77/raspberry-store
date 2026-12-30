@@ -1115,6 +1115,8 @@ Categories=Utility;
             ("Google Meet", "Participer à des visioconférences dans une fenêtre dédiée.", "google_webapp", "https://meet.google.com/", "google-meet"),
             ("Google Keep", "Créer et retrouver tes notes Google Keep.", "google_webapp", "https://keep.google.com/", "google-keep"),
             ("Google Photos", "Consulter ta photothèque Google Photos.", "google_webapp", "https://photos.google.com/", "google-photos"),
+            ("WhatsApp", "Application Web officielle WhatsApp dans une fenêtre dédiée. Connexion via QR code ; ce n’est pas un client Linux natif.", "webapp", "https://web.whatsapp.com/", "whatsapp"),
+            ("Notability", "Application Web officielle pour créer et organiser des notes dans le navigateur. Certaines fonctions peuvent différer des applications iPad et mobiles.", "webapp", "https://notability.com/app", "notability"),
             ("Serveur Minecraft (Java)", "Télécharger le serveur officiel pour héberger une partie privée. Prévu pour Minecraft: Java Edition ; nécessite Java compatible et une configuration réseau adaptée.", "web", "https://www.minecraft.net/fr-fr/download/server", "minecraft"),
             ("VLC", "Lire des vidéos et de la musique.", "apt", "vlc", "vlc"),
             ("LibreOffice", "Créer des documents, tableaux et présentations.", "apt", "libreoffice", "libreoffice"),
@@ -1578,7 +1580,7 @@ Categories=Utility;
             except Exception as error:
                 messagebox.showerror("Ouverture impossible", str(error))
             return
-        if kind == "google_webapp":
+        if kind in ("google_webapp", "webapp"):
             chromium = shutil.which("chromium") or shutil.which("chromium-browser")
             if not chromium:
                 messagebox.showerror(
@@ -1590,12 +1592,13 @@ Categories=Utility;
                 self.create_google_webapp_shortcut(app_name, target, logo, chromium)
                 profile = Path.home() / ".config" / "raspberry-store-webapps" / logo
                 subprocess.Popen([chromium, "--app=" + target, "--user-data-dir=" + str(profile)])
+                provider = "Google" if kind == "google_webapp" else app_name
                 messagebox.showinfo(
-                    "Application Google ajoutée",
+                    "Application ajoutée",
                     app_name + " a été ajouté comme application Web indépendante.\\n\\n"
                     "Un raccourci a été créé sur le bureau et dans le menu des applications. "
-                    "Ta connexion sera conservée dans son profil dédié.\\n\\n"
-                    "Ce n'est pas une application Linux native : Google fournit ici son service Web.")
+                    "La connexion sera conservée dans son profil dédié.\\n\\n"
+                    "Il s'agit du service Web officiel de " + provider + ", pas d'un paquet Linux natif.")
             except Exception as error:
                 messagebox.showerror("Installation impossible", str(error))
             return
