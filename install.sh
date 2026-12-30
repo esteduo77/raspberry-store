@@ -25,6 +25,13 @@ fi
 mv "$APP_DIR/main.py.tmp" "$APP_DIR/main.py"
 chmod +x "$APP_DIR/main.py"
 
+echo "Installation de l'icône Raspberry Store..."
+if command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 "$REPO_RAW/assets/raspberry-store-icon.svg" -o "$APP_DIR/raspberry-store-icon.svg"
+else
+  wget -O "$APP_DIR/raspberry-store-icon.svg" "$REPO_RAW/assets/raspberry-store-icon.svg"
+fi
+
 DESKTOP_DIR="$HOME/Desktop"
 if [ ! -d "$DESKTOP_DIR" ]; then
   DESKTOP_DIR="$HOME/Bureau"
@@ -37,7 +44,7 @@ Type=Application
 Name=Raspberry Store
 Comment=Installer et gérer des applications
 Exec=python3 "$APP_DIR/main.py"
-Icon=applications-other
+Icon=$APP_DIR/raspberry-store-icon.svg
 Terminal=false
 Categories=Utility;
 EOF
