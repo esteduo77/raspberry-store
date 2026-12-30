@@ -963,7 +963,6 @@ Categories=Utility;
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
             ("TurboWarp Desktop", "Véritable éditeur de bureau pour créer des jeux et animations Scratch, installé depuis Flathub (ARM64 compatible).", "flatpak", "org.turbowarp.TurboWarp", "turbowarp"),
-            ("Whatsie", "Application de bureau indépendante pour WhatsApp Web, avec notifications et icône dédiée. Non officielle, installée depuis Flathub (ARM64 compatible).", "flatpak", "com.ktechpit.whatsie", "whatsie"),
             ("YouTube", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://www.youtube.com/", "youtube"),
             ("Gmail", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://mail.google.com/", "gmail"),
             ("Google Drive", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://drive.google.com/", "google-drive"),
