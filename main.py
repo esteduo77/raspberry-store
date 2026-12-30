@@ -1058,6 +1058,8 @@ Categories=Utility;
 
     def recommended_category_for(self, app_name, kind):
         name = app_name.casefold()
+        if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft")):
+            return "Jeux"
         if any(word in name for word in ("google", "youtube", "gmail")):
             return "Google"
         if "notability" in name:
@@ -1099,6 +1101,14 @@ Categories=Utility;
 
         self.recommended_apps = [
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
+            ("SuperTuxKart", "Jeu de course en 3D avec des circuits et des personnages amusants. Peut être exigeant sur Raspberry Pi 4 : baisse les détails graphiques si nécessaire.", "apt", "supertuxkart", "supertuxkart"),
+            ("SuperTux", "Jeu de plateforme 2D avec Tux, adapté aux petites configurations.", "apt", "supertux", "supertux"),
+            ("0 A.D.", "Jeu de stratégie en temps réel dans l’Antiquité. Jeu assez lourd : les performances dépendent des réglages et de la scène.", "apt", "0ad", "0ad"),
+            ("The Battle for Wesnoth", "Jeu de stratégie au tour par tour dans un univers fantastique.", "apt", "wesnoth", "wesnoth"),
+            ("OpenTTD", "Jeu de gestion et de transport : construis un réseau de trains, routes et avions.", "apt", "openttd", "openttd"),
+            ("Hedgewars", "Jeu de stratégie au tour par tour avec des hérissons dessinés en style cartoon.", "apt", "hedgewars", "hedgewars"),
+            ("Neverball", "Jeu d’adresse en 3D où il faut guider une balle dans des parcours.", "apt", "neverball", "neverball"),
+            ("2048", "Petit jeu de réflexion où l’on combine des tuiles pour atteindre le nombre 2048.", "apt", "2048-qt", "2048"),
             ("Pi-hole", "Bloqueur de publicités et de traqueurs au niveau du réseau. Ouvre la documentation officielle : l'installation et les paramètres DNS doivent être préparés avec l'administrateur du réseau.", "web", "https://docs.pi-hole.net/", "pihole"),
             ("Inkscape", "Créer des illustrations et des dessins vectoriels.", "apt", "inkscape", "inkscape"),
             ("Kodi", "Centre multimédia pour organiser et lire tes médias.", "apt", "kodi", "kodi"),
@@ -1167,7 +1177,7 @@ Categories=Utility;
         self.recommended_category = tk.StringVar(value="Toutes")
         category_picker = ttk.Combobox(
             filter_row, textvariable=self.recommended_category, state="readonly",
-            values=("Toutes", "Google", "Création & code", "Multimédia",
+            values=("Toutes", "Jeux", "Communication", "Google", "Création & code", "Multimédia",
                     "Productivité", "Outils système", "Internet & services"),
             width=22)
         category_picker.pack(side="left")
@@ -1320,6 +1330,14 @@ Categories=Utility;
             "gnome-disks": ["gnome-disks"],
             "openstreetmap": ["openstreetmap"],
             "wikipedia": ["wikipedia"],
+            "supertuxkart": ["supertuxkart"],
+            "supertux": ["supertux"],
+            "0ad": ["0ad"],
+            "wesnoth": ["wesnoth"],
+            "openttd": ["openttd"],
+            "hedgewars": ["hedgewars"],
+            "neverball": ["neverball"],
+            "2048": ["2048"],
         }
         names = aliases.get(slug, [slug])
         urls = [
