@@ -1059,26 +1059,58 @@ Categories=Utility;
         elif hasattr(self, "recommended_empty_label"):
             self.recommended_empty_label.pack_forget()
 
+    def recommended_logo_urls(self, slug):
+        urls = [
+            "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + slug + ".png"
+        ]
+        # Certains services Google ne sont pas présents dans toutes les versions du catalogue.
+        google_domains = {
+            "youtube": "youtube.com",
+            "gmail": "mail.google.com",
+            "google-drive": "drive.google.com",
+            "google-docs": "docs.google.com",
+            "google-sheets": "sheets.google.com",
+            "google-slides": "slides.google.com",
+            "google-calendar": "calendar.google.com",
+            "google-meet": "meet.google.com",
+            "google-keep": "keep.google.com",
+            "google-photos": "photos.google.com",
+        }
+        domain = google_domains.get(slug)
+        if domain:
+            urls.append("https://www.google.com/s2/favicons?domain=" + domain + "&sz=128")
+        return urls
+
+    def ensure_recommended_logo(self, slug):
+        if not slug:
+            return None
+        cache = ICONS / ("recommended-" + slug + ".png")
+        if cache.is_file() and cache.stat().st_size > 100:
+            return cache
+        for url in self.recommended_logo_urls(slug):
+            try:
+                request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+                with urllib.request.urlopen(request, timeout=8) as response:
+                    data = response.read(2 * 1024 * 1024 + 1)
+                if 100 < len(data) <= 2 * 1024 * 1024:
+                    cache.write_bytes(data)
+                    return cache
+            except Exception:
+                continue
+        return None
+
     def load_recommended_logo(self, slug, label, fallback):
         if not slug:
             return
         cache = ICONS / ("recommended-" + slug + ".png")
-        if cache.exists():
+        if cache.is_file() and cache.stat().st_size > 100:
             self.show_recommended_logo(cache, label, fallback)
             return
 
         def download():
-            try:
-                url = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + slug + ".png"
-                request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
-                with urllib.request.urlopen(request, timeout=8) as response:
-                    data = response.read(2 * 1024 * 1024 + 1)
-                if len(data) > 2 * 1024 * 1024:
-                    return
-                cache.write_bytes(data)
-                self.root.after(0, lambda: self.show_recommended_logo(cache, label, fallback))
-            except Exception:
-                return
+            cache_path = self.ensure_recommended_logo(slug)
+            if cache_path:
+                self.root.after(0, lambda: self.show_recommended_logo(cache_path, label, fallback))
 
         threading.Thread(target=download, daemon=True).start()
 
@@ -1098,16 +1130,18 @@ Categories=Utility;
         profile = Path.home() / ".config" / "raspberry-store-webapps" / slug
         profile.parent.mkdir(parents=True, exist_ok=True)
         applications = Path.home() / ".local" / "share" / "applications"
-        # Réutilise le logo téléchargé pour la fiche recommandée, s’il est disponible.
-        cached_icon = ICONS / ("recommended-" + slug + ".png")
-        icon_value = str(cached_icon) if cached_icon.is_file() else icon
+        # Télécharge le logo de l'application avant de créer le raccourci.
+        cached_icon = self.ensure_recommended_logo(slug)
+        icon_value = str(cached_icon) if cached_icon else icon
         applications.mkdir(parents=True, exist_ok=True)
+        wm_class = "RaspberryStore-" + slug
 
         def desktop_escape(value):
             return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
 
         command = (f'"{desktop_escape(chromium)}" --app="{desktop_escape(url)}" '
-                   f'--user-data-dir="{desktop_escape(profile)}"')
+                   f'--user-data-dir="{desktop_escape(profile)}" '
+                   f'--class="{wm_class}" --name="{wm_class}"')
         content = (
             "[Desktop Entry]\n"
             "Version=1.0\n"
@@ -1115,6 +1149,7 @@ Categories=Utility;
             f"Name={app_name}\n"
             f"Exec={command}\n"
             f"Icon={icon_value}\n"
+            f"StartupWMClass={wm_class}\n"
             "Terminal=false\n"
             "Categories=Network;WebBrowser;\n"
             "StartupNotify=true\n"
