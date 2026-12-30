@@ -1058,7 +1058,7 @@ Categories=Utility;
 
     def recommended_category_for(self, app_name, kind):
         name = app_name.casefold()
-        if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft")):
+        if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft", "luanti", "minetest")):
             return "Jeux"
         if any(word in name for word in ("google", "youtube", "gmail")):
             return "Google"
@@ -1103,12 +1103,13 @@ Categories=Utility;
             ("Raspberry Store", "Découvrir et installer des applications.", "web", "https://raspberry-store.vercel.app", "raspberry-pi"),
             ("SuperTuxKart", "Jeu de course en 3D avec des circuits et des personnages amusants. Peut être exigeant sur Raspberry Pi 4 : baisse les détails graphiques si nécessaire.", "apt", "supertuxkart", "supertuxkart"),
             ("SuperTux", "Jeu de plateforme 2D avec Tux, adapté aux petites configurations.", "apt", "supertux", "supertux"),
-            ("0 A.D.", "Jeu de stratégie en temps réel dans l’Antiquité. Jeu assez lourd : les performances dépendent des réglages et de la scène.", "apt", "0ad", "0ad"),
-            ("The Battle for Wesnoth", "Jeu de stratégie au tour par tour dans un univers fantastique.", "apt", "wesnoth", "wesnoth"),
-            ("OpenTTD", "Jeu de gestion et de transport : construis un réseau de trains, routes et avions.", "apt", "openttd", "openttd"),
+            ("0 A.D.", "Jeu de stratégie en temps réel dans l’Antiquité, jouable en multijoueur en réseau. Jeu assez lourd : les performances dépendent des réglages et de la scène.", "apt", "0ad", "0ad"),
+            ("The Battle for Wesnoth", "Jeu de stratégie au tour par tour dans un univers fantastique, avec des parties multijoueurs en ligne.", "apt", "wesnoth", "wesnoth"),
+            ("OpenTTD", "Jeu de gestion et de transport : construis un réseau de trains, routes et avions. Multijoueur en ligne coopératif ou compétitif.", "apt", "openttd", "openttd"),
             ("Hedgewars", "Jeu de stratégie au tour par tour avec des hérissons dessinés en style cartoon.", "apt", "hedgewars", "hedgewars"),
             ("Neverball", "Jeu d’adresse en 3D où il faut guider une balle dans des parcours.", "apt", "neverball", "neverball"),
             ("2048", "Petit jeu de réflexion où l’on combine des tuiles pour atteindre le nombre 2048.", "apt", "2048-qt", "2048"),
+            ("Luanti (anciennement Minetest)", "Jeu bac à sable en blocs dans un monde ouvert : construis avec tes amis, rejoins des serveurs multijoueurs ou crée ton propre monde. Le paquet minetest est utilisé pour rester compatible avec plusieurs versions de Raspberry Pi OS.", "apt", "minetest", "luanti"),
             ("Pi-hole", "Bloqueur de publicités et de traqueurs au niveau du réseau. Ouvre la documentation officielle : l'installation et les paramètres DNS doivent être préparés avec l'administrateur du réseau.", "web", "https://docs.pi-hole.net/", "pihole"),
             ("Inkscape", "Créer des illustrations et des dessins vectoriels.", "apt", "inkscape", "inkscape"),
             ("Kodi", "Centre multimédia pour organiser et lire tes médias.", "apt", "kodi", "kodi"),
