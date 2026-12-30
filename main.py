@@ -962,6 +962,8 @@ Categories=Utility;
             ("Scratch Link pour Linux", "Installer un service Bluetooth LE pour connecter Scratch à certains appareils compatibles, notamment micro:bit.", "pyscrlink", "", "scratch"),
             ("Nextcloud Desktop", "Synchroniser tes fichiers avec un serveur Nextcloud.", "apt", "nextcloud-desktop", "nextcloud"),
             ("Home Assistant", "Accéder à l'interface de ton serveur domotique.", "local", "", "home-assistant"),
+            ("TurboWarp Desktop", "Véritable éditeur de bureau pour créer des jeux et animations Scratch, installé depuis Flathub (ARM64 compatible).", "flatpak", "org.turbowarp.TurboWarp", "turbowarp"),
+            ("Whatsie", "Application de bureau indépendante pour WhatsApp Web, avec notifications et icône dédiée. Non officielle, installée depuis Flathub (ARM64 compatible).", "flatpak", "com.ktechpit.whatsie", "whatsie"),
             ("YouTube", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://www.youtube.com/", "youtube"),
             ("Gmail", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://mail.google.com/", "gmail"),
             ("Google Drive", "Application Web Google dans une fenêtre dédiée, avec profil et connexion conservés.", "google_webapp", "https://drive.google.com/", "google-drive"),
@@ -1367,6 +1369,9 @@ Categories=Utility;
             except Exception as error:
                 messagebox.showerror("Ouverture impossible", str(error))
             return
+        if kind == "flatpak":
+            self.install_flatpak_recommended(app_name, target, logo)
+            return
         if kind != "apt":
             messagebox.showerror("Raspberry Store", "Type d'application inconnu.")
             return
@@ -1394,6 +1399,76 @@ Categories=Utility;
                     "Vérifie la connexion et la disponibilité du paquet sur ta version de Raspberry Pi OS.")
         except Exception as error:
             messagebox.showerror("Erreur", str(error))
+
+    def install_flatpak_recommended(self, app_name, app_id, logo):
+        if not messagebox.askyesno(
+                "Installer " + app_name,
+                "Raspberry Store va installer Flatpak si nécessaire, ajouter le dépôt officiel Flathub "
+                "pour cet utilisateur, puis installer " + app_name + ".\n\n"
+                "L'application sera installée comme un vrai logiciel de bureau, avec son propre lanceur. "
+                "Continuer ?"):
+            return
+        try:
+            flatpak = shutil.which("flatpak")
+            if not flatpak:
+                apt = shutil.which("apt")
+                pkexec = shutil.which("pkexec")
+                if not apt or not pkexec:
+                    raise RuntimeError(
+                        "Flatpak n'est pas installé et apt/pkexec est indisponible pour l'ajouter.")
+                installed = subprocess.run(
+                    [pkexec, apt, "install", "-y", "flatpak"], check=False, timeout=600)
+                if installed.returncode != 0:
+                    raise RuntimeError("L'installation de Flatpak a échoué ou a été annulée.")
+                flatpak = shutil.which("flatpak")
+                if not flatpak:
+                    raise RuntimeError("Flatpak a été installé mais sa commande reste introuvable.")
+
+            remote = subprocess.run(
+                [flatpak, "--user", "remote-add", "--if-not-exists", "flathub",
+                 "https://flathub.org/repo/flathub.flatpakrepo"],
+                capture_output=True, text=True, check=False, timeout=120)
+            if remote.returncode != 0:
+                raise RuntimeError(remote.stderr.strip() or "Impossible d'ajouter Flathub.")
+
+            self.install_status.config(text="Installation de " + app_name + "…", fg="#777777")
+            result = subprocess.run(
+                [flatpak, "--user", "install", "--noninteractive", "-y", "flathub", app_id],
+                capture_output=True, text=True, check=False, timeout=900)
+            if result.returncode != 0:
+                raise RuntimeError(
+                    result.stderr.strip() or result.stdout.strip() or
+                    "Flatpak n'a pas pu installer l'application.")
+
+            cached_icon = self.ensure_recommended_logo(logo)
+            icon_value = str(cached_icon) if cached_icon else logo
+            wm_class = app_id
+            content = (
+                "[Desktop Entry]\n"
+                "Version=1.0\n"
+                "Type=Application\n"
+                f"Name={app_name}\n"
+                f"Exec=flatpak run {app_id}\n"
+                f"Icon={icon_value}\n"
+                f"StartupWMClass={wm_class}\n"
+                "Terminal=false\n"
+                "Categories=Utility;\n"
+            )
+            filename = "raspberry-store-" + logo + ".desktop"
+            applications = Path.home() / ".local" / "share" / "applications"
+            applications.mkdir(parents=True, exist_ok=True)
+            shortcuts = [DESKTOP / filename, applications / filename]
+            for shortcut in shortcuts:
+                shortcut.write_text(content, encoding="utf-8")
+                shortcut.chmod(0o755)
+            self.install_status.config(text=app_name + " installé", fg="#16833b")
+            messagebox.showinfo(
+                "Installation terminée",
+                app_name + " a été installé depuis Flathub.\n\n"
+                "Un raccourci avec son icône a été créé sur le bureau et dans le menu des applications.")
+        except Exception as error:
+            self.install_status.config(text="Installation de " + app_name + " échouée", fg="#e52535")
+            messagebox.showerror("Installation impossible", str(error))
 
     def build_updates_tab(self):
         p = self.updates_tab
