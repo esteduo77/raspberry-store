@@ -263,7 +263,65 @@ class RaspberryStore:
         self.build_updates_tab()
         self.build_icons_tab()
         self.refresh_existing_web_launchers()
+        # Recherche GitHub automatique au démarrage, sans bloquer la fenêtre.
+        self.root.after(1200, self.check_github_updates_on_start)
 
+
+    def check_github_updates_on_start(self):
+        """Recherche uniquement les mises à jour GitHub des applications suivies."""
+        if not hasattr(self, "update_list"):
+            return
+        self.update_status.config(text="Recherche des mises à jour GitHub…", fg="#555555")
+
+        def worker():
+            found = []
+            errors = []
+            for folder in APPS.iterdir():
+                metadata_file = folder / "application.json"
+                if not folder.is_dir() or not metadata_file.is_file():
+                    continue
+                try:
+                    metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+                    repository = metadata.get("github_repo")
+                    branch = metadata.get("branch")
+                    if not repository or not branch:
+                        continue
+                    latest = latest_github_commit(repository, branch)
+                    installed = metadata.get("commit", "")
+                    if latest and latest != installed:
+                        found.append({
+                            "kind": "github", "folder": folder,
+                            "metadata": metadata, "latest": latest,
+                            "name": metadata.get("name", folder.name)
+                        })
+                except Exception:
+                    errors.append(folder.name)
+
+            def finish():
+                self.update_list.delete(0, tk.END)
+                self.update_entries = found
+                for entry in found:
+                    metadata = entry["metadata"]
+                    self.update_list.insert(
+                        tk.END,
+                        f"GITHUB  •  {entry['name']}  ({metadata.get('github_repo', '')})"
+                    )
+                if not found:
+                    self.update_list.insert(tk.END, "Aucune mise à jour GitHub détectée.")
+                summary = (
+                    f"Vérification GitHub au démarrage terminée : "
+                    f"{len(found)} mise(s) à jour disponible(s)."
+                )
+                if errors:
+                    summary += " Vérification impossible pour : " + ", ".join(errors[:3])
+                self.update_status.config(text=summary, fg="#555555")
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def refresh_existing_web_launchers(self):
         # Met à jour les lanceurs des applications web déjà installées.
