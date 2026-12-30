@@ -1106,7 +1106,7 @@ Categories=Utility;
             ("Molotov", "Regarder des chaînes de télévision en direct, des programmes en replay et des contenus à la demande. Offre gratuite et options payantes selon les chaînes.", "webapp", "https://www.molotov.tv/", "molotov"),
             ("france.tv", "Regarder gratuitement les chaînes et programmes de France Télévisions en direct et en replay.", "webapp", "https://www.france.tv/", "france-tv"),
             ("TF1+", "Plateforme officielle du groupe TF1 : séries, films, divertissements et programmes en streaming. Catalogue et accès selon les conditions du service.", "webapp", "https://www.tf1.fr/", "tf1-plus"),
-            ("M6+", "Regarder les programmes du groupe M6 en direct, en replay et à la demande. Certaines chaînes ou fonctions peuvent dépendre de l’offre.", "webapp", "https://www.m6.fr/", "m6-plus"),
+            ("M6+", "Regarder les programmes du groupe M6 en direct, en replay et à la demande. Certaines chaînes ou fonctions peuvent dépendre de l’offre.", "webapp", "https://www.m6plus.fr/", "m6-plus"),
             ("ARTE.tv", "Regarder gratuitement des documentaires, films, séries et émissions, en direct ou en replay.", "webapp", "https://www.arte.tv/fr/", "arte"),
             ("Pluto TV", "Service gratuit financé par la publicité : chaînes en direct et programmes à la demande. Le catalogue dépend du pays.", "webapp", "https://pluto.tv/fr/", "pluto-tv"),
             ("SuperTuxKart", "Jeu de course en 3D avec des circuits et des personnages amusants. Peut être exigeant sur Raspberry Pi 4 : baisse les détails graphiques si nécessaire.", "apt", "supertuxkart", "supertuxkart"),
