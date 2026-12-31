@@ -2517,8 +2517,36 @@ Categories=Utility;
             messagebox.showinfo("Raspberry Store", "Sélectionne une application.")
             return
         name, kind, target, logo, result = self.compatibility_entries[selection[0]]
+        if kind == "webapp" or kind == "google_webapp":
+            if not messagebox.askyesno("Retirer " + name,
+                                       "Supprimer les raccourcis Raspberry Store de cette application Web ? Le profil Chromium et les données de connexion seront conservés."):
+                return
+            slug = re.sub(r"[^a-z0-9-]+", "-", logo.lower()).strip("-")
+            filename = "raspberry-store-" + slug + ".desktop"
+            for folder in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
+                (folder / filename).unlink(missing_ok=True)
+            messagebox.showinfo("Raspberry Store", "Les raccourcis ont été retirés. Les données Chromium sont conservées.")
+            return
+        if kind == "flatpak":
+            if not messagebox.askyesno("Désinstaller " + name,
+                                       "Désinstaller cette application Flatpak pour cet utilisateur ?"):
+                return
+            try:
+                result = subprocess.run(["flatpak", "uninstall", "--user", "-y", target],
+                                        check=False, timeout=900)
+                if result.returncode != 0:
+                    raise RuntimeError("La désinstallation Flatpak a échoué ou a été annulée.")
+                filename = "raspberry-store-" + logo + ".desktop"
+                for folder in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
+                    (folder / filename).unlink(missing_ok=True)
+                messagebox.showinfo("Raspberry Store", name + " a été désinstallé.")
+                self.refresh_compatibility()
+            except Exception as error:
+                messagebox.showerror("Désinstallation impossible", str(error))
+            return
         if kind != "apt":
-            messagebox.showinfo("Désinstallation", "La désinstallation guidée est actuellement disponible pour les paquets APT. Les applications Web ne sont pas installées comme paquets.")
+            messagebox.showinfo("Désinstallation",
+                                "Cet installateur spécial ne possède pas encore de procédure de retrait automatisée.")
             return
         if not messagebox.askyesno("Désinstaller " + name,
                                    "Retirer le paquet " + target + " ? Les dépendances devenues inutiles ne seront pas supprimées automatiquement."):
