@@ -39,15 +39,14 @@ def audit_app(name, kind, target):
                 candidate = line.split("Candidate:", 1)[1].strip()
                 break
         if not candidate or candidate == "(none)":
-            return {"status": "incompatible", "label": "Incompatible", "detail": f"Paquet {target} absent des dépôts configurés", "arch": arch}
+            return {"status": "unknown", "label": "Non vérifiée", "detail": f"Paquet {target} absent des index APT locaux; cela ne prouve pas une incompatibilité", "arch": arch}
         code2, show, _ = _run(["apt-cache", "show", target])
-        package_arch = ""
-        for line in show.splitlines():
-            if line.startswith("Architecture:"):
-                package_arch = line.split(":", 1)[1].strip()
-                break
-        if package_arch and package_arch not in (arch, "all"):
-            return {"status": "incompatible", "label": "Incompatible", "detail": f"Paquet prévu pour {package_arch}, système {arch}", "arch": arch, "version": candidate}
+        package_arches = {
+            line.split(":", 1)[1].strip()
+            for line in show.splitlines() if line.startswith("Architecture:")
+        }
+        if package_arches and arch not in package_arches and "all" not in package_arches:
+            return {"status": "incompatible", "label": "Incompatible", "detail": f"Architectures proposées : {', '.join(sorted(package_arches))}; système {arch}", "arch": arch, "version": candidate}
         return {"status": "repo", "label": "Disponible pour cette architecture", "detail": f"APT propose {candidate}; fonctionnement non testé sur le Pi", "arch": arch, "version": candidate}
     if kind == "flatpak":
         code, out, err = _run(["flatpak", "remote-ls", "--app", "--columns=application", "flathub"], timeout=35)
