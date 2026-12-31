@@ -118,3 +118,11 @@ def record_icon_audit(app_key, source, verified):
         data = {}
     data[app_key] = {"source": source, "verified": bool(verified), "checked_at": int(time.time())}
     ICON_AUDIT_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def read_icon_audit():
+    try:
+        data = json.loads(ICON_AUDIT_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
