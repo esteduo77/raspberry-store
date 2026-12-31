@@ -1098,6 +1098,24 @@ Categories=Utility;
             return "Outils système"
         if any(word in name for word in ("minecraft", "raspberry store", "pi-hole")):
             return "Internet & services"
+        if any(word in name for word in ("calculator", "calendar", "clocks", "characters", "bitwarden", "trello", "notion", "todoist", "keepassxc", "xournal", "okular", "pdf arranger")):
+            return "Productivité"
+        if any(word in name for word in ("logs", "system monitor", "wireshark", "tigervnc", "vinagre", "tweaks", "disk utility", "bleachbit", "redshift", "conky", "gufw")):
+            return "Outils système"
+        if any(word in name for word in ("weather", "windy", "simple scan", "evince", "kde connect", "localsend")):
+            return "Internet & services"
+        if any(word in name for word in ("idle", "mu editor", "kturtle", "tuxmath", "tuxtype", "kalgebra", "kalzium", "kstars", "celestia", "step", "octave", "gnuplot", "jupyter", "phet", "desmos", "geogebra", "wolframalpha", "internet archive", "gutenberg", "hacker news", "linux journey", "raspberry pi projects", "nasa eyes", "w3schools", "mdn web", "khan academy", "coursera", "edx", "goldendict", "ktouch", "gcompris")):
+            return "Éducation"
+        if any(word in name for word in ("ri-li", "frozen bubble", "pingus", "lbreakout", "neverputt", "sudoku", "aisleriot", "mahjongg", "gnome mines", "minetest", "openttd", "supertux", "hedgewars", "neverball")):
+            return "Jeux"
+        if any(word in name for word in ("audacious", "quod libet", "mixxx", "lmms", "ardour", "qtractor", "musescore", "handbrake", "shotcut", "openshot", "pitivi", "flowblade", "screen recorder", "vokoscreen", "bandcamp", "soundcloud", "radio france", "ristretto", "gwenview")):
+            return "Multimédia"
+        if any(word in name for word in ("scribus", "dia", "librecad", "openscad", "meshlab", "sqlite", "bluefish", "kate", "kwrite", "gitg", "git cola", "kompare", "codepen", "stackblitz", "gitlab", "codeberg", "canva", "figma", "photopea", "pixlr", "kcolorchooser", "kolourpaint")):
+            return "Création & code"
+        if any(word in name for word in ("wokwi", "makecode", "micro:bit", "tinkercad circuits", "arduino project hub")):
+            return "Robotique"
+        if any(word in name for word in ("proton mail", "jitsi meet", "element web")):
+            return "Communication"
         return "Productivité" if kind in ("apt", "flatpak") else "Internet & services"
 
     def build_recommended_tab(self):
@@ -1219,6 +1237,103 @@ Categories=Utility;
             ("Open Roberta Lab (LEGO EV3)", "Programmer ton robot LEGO MINDSTORMS EV3 avec des blocs visuels, tester des programmes dans le simulateur et afficher le code. La connexion au robot dépend du firmware et du mode USB/Wi-Fi utilisés.", "webapp", "https://lab.open-roberta.org/", "open-roberta"),
             ("Pybricks Code (LEGO EV3)", "Programmer le LEGO MINDSTORMS EV3 avec des blocs ou Python et communiquer en Bluetooth avec le firmware Pybricks 4.1 ou ultérieur. Sur Raspberry Pi OS, Chromium doit activer les fonctions Web expérimentales pour le Bluetooth.", "webapp", "https://code.pybricks.com/", "pybricks-ev3"),
             ("Mini IA locale", "Assistant IA fonctionnant directement sur le Raspberry Pi, sans envoyer les conversations à un service cloud. Installation longue et modèle léger : réponses parfois lentes.", "mini_ia", "", "mini-ia"),
+            ("GNOME Calculator", "Application productivité : GNOME Calculator. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-calculator", "gnome-calculator"),
+            ("GNOME Calendar", "Application productivité : GNOME Calendar. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-calendar", "gnome-calendar"),
+            ("GNOME Clocks", "Application productivité : GNOME Clocks. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-clocks", "gnome-clocks"),
+            ("GNOME Weather", "Application internet & services : GNOME Weather. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-weather", "gnome-weather"),
+            ("GNOME Characters", "Application productivité : GNOME Characters. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-characters", "gnome-characters"),
+            ("GNOME Logs", "Application outils système : GNOME Logs. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-logs", "gnome-logs"),
+            ("GNOME System Monitor", "Application outils système : GNOME System Monitor. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-system-monitor", "gnome-system-monitor"),
+            ("Simple Scan", "Application productivité : Simple Scan. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "simple-scan", "simple-scan"),
+            ("Evince PDF Reader", "Application productivité : Evince PDF Reader. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "evince", "evince"),
+            ("File Roller", "Application outils système : File Roller. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "file-roller", "file-roller"),
+            ("GHex", "Application création & code : GHex. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "ghex", "ghex"),
+            ("Geany Plugins", "Application création & code : Geany Plugins. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "geany-plugins", "geany-plugins"),
+            ("Gitg", "Application création & code : Gitg. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gitg", "gitg"),
+            ("Git Cola", "Application création & code : Git Cola. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "git-cola", "git-cola"),
+            ("Kompare", "Application création & code : Kompare. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kompare", "kompare"),
+            ("KWrite", "Application création & code : KWrite. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kwrite", "kwrite"),
+            ("Bluefish", "Application création & code : Bluefish. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "bluefish", "bluefish"),
+            ("IDLE Python", "Application éducation : IDLE Python. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "idle3", "idle3"),
+            ("Mu Editor", "Application éducation : Mu Editor. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "mu-editor", "mu-editor"),
+            ("KTurtle", "Application éducation : KTurtle. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kturtle", "kturtle"),
+            ("TuxMath", "Application éducation : TuxMath. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "tuxmath", "tuxmath"),
+            ("Tux Typing", "Application éducation : Tux Typing. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "tuxtype", "tuxtype"),
+            ("KAlgebra", "Application éducation : KAlgebra. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kalgebra", "kalgebra"),
+            ("Kalzium", "Application éducation : Kalzium. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kalzium", "kalzium"),
+            ("KStars", "Application éducation : KStars. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kstars", "kstars"),
+            ("Celestia", "Application éducation : Celestia. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "celestia", "celestia"),
+            ("Step Physics", "Application éducation : Step Physics. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "step", "step"),
+            ("Ri-li", "Application jeux : Ri-li. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "ri-li", "ri-li"),
+            ("Frozen Bubble", "Application jeux : Frozen Bubble. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "frozen-bubble", "frozen-bubble"),
+            ("Pingus", "Application jeux : Pingus. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "pingus", "pingus"),
+            ("LBreakout2", "Application jeux : LBreakout2. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "lbreakout2", "lbreakout2"),
+            ("Neverputt", "Application jeux : Neverputt. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "neverputt", "neverputt"),
+            ("GNOME Sudoku", "Application jeux : GNOME Sudoku. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-sudoku", "gnome-sudoku"),
+            ("Aisleriot Solitaire", "Application jeux : Aisleriot Solitaire. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "aisleriot", "aisleriot"),
+            ("GNOME Mahjongg", "Application jeux : GNOME Mahjongg. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-mahjongg", "gnome-mahjongg"),
+            ("GNOME Mines", "Application jeux : GNOME Mines. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-mines", "gnome-mines"),
+            ("Audacious Player", "Application multimédia : Audacious Player. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "audacious", "audacious"),
+            ("Quod Libet", "Application multimédia : Quod Libet. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "quodlibet", "quodlibet"),
+            ("Mixxx DJ", "Application multimédia : Mixxx DJ. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "mixxx", "mixxx"),
+            ("LMMS Studio", "Application multimédia : LMMS Studio. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "lmms", "lmms"),
+            ("Ardour Audio", "Application multimédia : Ardour Audio. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "ardour", "ardour"),
+            ("Qtractor", "Application multimédia : Qtractor. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "qtractor", "qtractor"),
+            ("MuseScore", "Application multimédia : MuseScore. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "musescore3", "musescore3"),
+            ("HandBrake", "Application multimédia : HandBrake. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "handbrake", "handbrake"),
+            ("Shotcut", "Application multimédia : Shotcut. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "shotcut", "shotcut"),
+            ("OpenShot", "Application multimédia : OpenShot. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "openshot-qt", "openshot-qt"),
+            ("Pitivi", "Application multimédia : Pitivi. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "pitivi", "pitivi"),
+            ("Flowblade", "Application multimédia : Flowblade. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "flowblade", "flowblade"),
+            ("SimpleScreenRecorder", "Application multimédia : SimpleScreenRecorder. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "simplescreenrecorder", "simplescreenrecorder"),
+            ("VokoscreenNG", "Application multimédia : VokoscreenNG. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "vokoscreen-ng", "vokoscreen-ng"),
+            ("Scribus", "Application création & code : Scribus. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "scribus", "scribus"),
+            ("Dia Diagram Editor", "Application création & code : Dia Diagram Editor. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "dia", "dia"),
+            ("LibreCAD", "Application création & code : LibreCAD. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "librecad", "librecad"),
+            ("OpenSCAD", "Application création & code : OpenSCAD. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "openscad", "openscad"),
+            ("MeshLab", "Application création & code : MeshLab. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "meshlab", "meshlab"),
+            ("GNU Octave", "Application éducation : GNU Octave. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "octave", "octave"),
+            ("Gnuplot", "Application éducation : Gnuplot. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnuplot", "gnuplot"),
+            ("R Project", "Application éducation : R Project. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "r-base", "r-base"),
+            ("Jupyter Notebook", "Application éducation : Jupyter Notebook. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "jupyter-notebook", "jupyter-notebook"),
+            ("SQLite Browser", "Application création & code : SQLite Browser. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "sqlitebrowser", "sqlitebrowser"),
+            ("Wireshark", "Application outils système : Wireshark. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "wireshark", "wireshark"),
+            ("qBittorrent", "Application internet & services : qBittorrent. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "qbittorrent", "qbittorrent"),
+            ("Deluge", "Application internet & services : Deluge. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "deluge", "deluge"),
+            ("TigerVNC Viewer", "Application outils système : TigerVNC Viewer. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "tigervnc-viewer", "tigervnc-viewer"),
+            ("Vinagre Remote Desktop", "Application outils système : Vinagre Remote Desktop. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "vinagre", "vinagre"),
+            ("GNOME Tweaks", "Application outils système : GNOME Tweaks. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-tweaks", "gnome-tweaks"),
+            ("GNOME Disk Utility", "Application outils système : GNOME Disk Utility. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-disk-utility", "gnome-disk-utility"),
+            ("BleachBit", "Application outils système : BleachBit. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "bleachbit", "bleachbit"),
+            ("Xournal++", "Application productivité : Xournal++. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "xournalpp", "xournalpp"),
+            ("Okular", "Application productivité : Okular. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "okular", "okular"),
+            ("KColorChooser", "Application création & code : KColorChooser. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kcolorchooser", "kcolorchooser"),
+            ("K3b Disc Burner", "Application multimédia : K3b Disc Burner. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "k3b", "k3b"),
+            ("KPhotoAlbum", "Application multimédia : KPhotoAlbum. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kphotoalbum", "kphotoalbum"),
+            ("gImageReader", "Application productivité : gImageReader. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gimagereader", "gimagereader"),
+            ("PDF Arranger", "Application productivité : PDF Arranger. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "pdfarranger", "pdfarranger"),
+            ("GoldenDict", "Application éducation : GoldenDict. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "goldendict", "goldendict"),
+            ("Redshift", "Application outils système : Redshift. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "redshift-gtk", "redshift-gtk"),
+            ("Variety Wallpaper", "Application outils système : Variety Wallpaper. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "variety", "variety"),
+            ("Conky", "Application outils système : Conky. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "conky-all", "conky-all"),
+            ("Gufw Firewall", "Application outils système : Gufw Firewall. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gufw", "gufw"),
+            ("KDE Connect", "Application internet & services : KDE Connect. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kdeconnect", "kdeconnect"),
+            ("LocalSend", "Application internet & services : LocalSend. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "localsend", "localsend"),
+            ("Ristretto Image Viewer", "Application multimédia : Ristretto Image Viewer. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "ristretto", "ristretto"),
+            ("Gwenview Image Viewer", "Application multimédia : Gwenview Image Viewer. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gwenview", "gwenview"),
+            ("KolourPaint", "Application création & code : KolourPaint. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "kolourpaint", "kolourpaint"),
+            ("KTouch Typing Tutor", "Application éducation : KTouch Typing Tutor. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "ktouch", "ktouch"),
+            ("GCompris Activities", "Application éducation : GCompris Activities. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gcompris", "gcompris"),
+            ("Minetest Game", "Application jeux : Minetest Game. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "minetest", "minetest"),
+            ("OpenTTD Transport", "Application jeux : OpenTTD Transport. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "openttd", "openttd"),
+            ("SuperTux Platformer", "Application jeux : SuperTux Platformer. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "supertux", "supertux"),
+            ("Transmission Remote GUI", "Application internet & services : Transmission Remote GUI. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "transmission-remote-gtk", "transmission-remote-gtk"),
+            ("Bitwarden", "Accéder à Bitwarden depuis une fenêtre dédiée du navigateur Raspberry Store.", "webapp", "https://vault.bitwarden.com/", "bitwarden"),
+            ("Proton Mail", "Accéder à Proton Mail depuis une fenêtre dédiée du navigateur Raspberry Store.", "webapp", "https://mail.proton.me/", "proton-mail"),
+            ("Trello", "Accéder à Trello depuis une fenêtre dédiée du navigateur Raspberry Store.", "webapp", "https://trello.com/", "trello"),
+            ("Notion", "Accéder à Notion depuis une fenêtre dédiée du navigateur Raspberry Store.", "webapp", "https://www.notion.so/", "notion"),
+            ("Todoist", "Accéder à Todoist depuis une fenêtre dédiée du navigateur Raspberry Store.", "webapp", "https://todoist.com/", "todoist"),
+            ("Canva", "Accéder à Canva depuis une fenêtre dédiée du navigateur Raspberry Store.", "webapp", "https://www.canva.com/", "canva"),
         ]
 
         toolbar = tk.Frame(p, bg="#f5f6f8")
