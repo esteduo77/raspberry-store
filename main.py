@@ -1144,6 +1144,20 @@ Categories=Utility;
                             if isinstance(value, str) and len(value) > 300:
                                 raise ValueError(
                                     f"Le champ « {field} » du manifeste est trop long.")
+                        dependencies = raw_manifest.get("dependencies", [])
+                        if (not isinstance(dependencies, list) or len(dependencies) > 30
+                                or any(not isinstance(package, str) for package in dependencies)):
+                            raise ValueError(
+                                "Le champ « dependencies » doit être une liste de 30 noms de paquets APT maximum.")
+                        normalized_dependencies = []
+                        for package in dependencies:
+                            package = package.strip()
+                            if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]{0,127}", package):
+                                raise ValueError(
+                                    "Nom de dépendance APT invalide dans manifest.json : " + str(package))
+                            if package not in normalized_dependencies:
+                                normalized_dependencies.append(package)
+                        raw_manifest["dependencies"] = normalized_dependencies
                         manifest_data = raw_manifest
                     except (UnicodeDecodeError, json.JSONDecodeError) as error:
                         raise ValueError("Le fichier manifest.json n'est pas un JSON UTF-8 valide.") from error
@@ -1172,6 +1186,37 @@ Categories=Utility;
                         target.parent.mkdir(parents=True, exist_ok=True)
                         with archive.open(item) as input_file, target.open("wb") as output_file:
                             shutil.copyfileobj(input_file, output_file)
+
+            # Les dépendances déclarées sont des noms de paquets APT uniquement.
+            # Aucun script, commande shell ou dépôt tiers n'est exécuté automatiquement.
+            dependencies = manifest_data.get("dependencies", [])
+            if dependencies:
+                if not shutil.which("apt-cache") or not shutil.which("pkexec"):
+                    raise RuntimeError(
+                        "Cette application déclare des dépendances APT, mais apt-cache ou pkexec est indisponible.")
+                unavailable = []
+                for package in dependencies:
+                    check = subprocess.run(
+                        ["apt-cache", "show", package],
+                        capture_output=True, text=True, check=False, timeout=20)
+                    if check.returncode != 0 or not check.stdout.strip():
+                        unavailable.append(package)
+                if unavailable:
+                    raise RuntimeError(
+                        "Paquet(s) introuvable(s) dans les dépôts APT configurés : "
+                        + ", ".join(unavailable))
+                if not messagebox.askyesno(
+                        "Installer les dépendances",
+                        "Cette application demande les paquets APT suivants :\\n\\n"
+                        + ", ".join(dependencies)
+                        + "\\n\\nIls seront installés depuis les dépôts APT déjà configurés. Continuer ?"):
+                    raise RuntimeError("Installation annulée : dépendances non installées.")
+                result = subprocess.run(
+                    ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", *dependencies],
+                    check=False, timeout=900)
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        "L'installation des dépendances APT a échoué ou a été annulée.")
 
             # Les valeurs du manifeste remplacent les valeurs saisies si elles sont valides.
             manifest_name = manifest_data.get("name", "").strip()
@@ -1204,6 +1249,8 @@ Categories=Utility;
             metadata["kind"] = "webapp"
             metadata["installed_at"] = int(time.time())
             metadata["archive_sha256"] = hashlib.sha256(Path(source).read_bytes()).hexdigest()
+            if dependencies:
+                metadata["dependencies"] = dependencies
             metadata["entrypoint"] = str(best_candidates[0].relative_to(app_root)) if app_root.parts else str(best_candidates[0])
             if description:
                 metadata["description"] = description
