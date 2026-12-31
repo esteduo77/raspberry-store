@@ -362,6 +362,19 @@ class RaspberryStore:
                             new_data = response.read()
                         if not new_data.startswith(b"#!/usr/bin/env python3"):
                             raise RuntimeError("Le fichier reçu ne ressemble pas au programme attendu.")
+                        # Télécharger aussi le module requis avant de remplacer le programme,
+                        # afin qu'une mise à jour automatique ne laisse jamais un import manquant.
+                        module_url = "https://raw.githubusercontent.com/esteduo77/raspberry-store/main/catalog_intelligence.py"
+                        module_request = urllib.request.Request(
+                            module_url, headers={"User-Agent": "Raspberry-Store"})
+                        with urllib.request.urlopen(module_request, timeout=45) as response:
+                            module_data = response.read()
+                        if b"def audit_app" not in module_data or b"def rollback_apt" not in module_data:
+                            raise RuntimeError("Le module de diagnostic reçu est invalide.")
+                        module_file = local_file.with_name("catalog_intelligence.py")
+                        module_temp = module_file.with_name(module_file.name + ".update.tmp")
+                        module_temp.write_bytes(module_data)
+                        module_temp.replace(module_file)
                         temp_file = local_file.with_name(local_file.name + ".update.tmp")
                         temp_file.write_bytes(new_data)
                         temp_file.chmod(0o755)
