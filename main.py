@@ -2410,6 +2410,8 @@ Categories=Utility;
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         tk.Button(actions, text="Vérifier les icônes", command=self.audit_catalog_icons,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
+        tk.Button(actions, text="Historique", command=self.show_app_history,
+                  font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         self.compatibility_list = tk.Listbox(p, height=18, font=("Arial", 9),
                                              selectmode=tk.SINGLE, exportselection=False)
         self.compatibility_list.pack(fill="both", expand=True, padx=14, pady=8)
@@ -2449,6 +2451,19 @@ Categories=Utility;
             except tk.TclError:
                 pass
         threading.Thread(target=worker, daemon=True).start()
+
+    def show_app_history(self):
+        entries = read_history()
+        if not entries:
+            messagebox.showinfo("Historique", "Aucune installation ou mise à jour APT suivie pour le moment.")
+            return
+        lines = []
+        for item in entries[-30:][::-1]:
+            stamp = time.strftime("%d/%m/%Y %H:%M", time.localtime(item.get("timestamp", 0)))
+            previous = item.get("previous_version") or "—"
+            current = item.get("installed_version") or "—"
+            lines.append(f"{stamp} • {item.get('action', 'action')} • {item.get('name', item.get('target', 'App'))} • {previous} → {current}")
+        messagebox.showinfo("Historique des versions", "\n".join(lines))
 
     def audit_catalog_icons(self):
         self.compatibility_status.config(text="Vérification des icônes : sources locales et domaines officiels…")
