@@ -69,5 +69,22 @@ sudo systemctl daemon-reload
 sudo systemctl enable mini-ia
 sudo systemctl restart mini-ia
 
+# Lanceur sur le bureau et dans le menu des applications.
+DESKTOP_DIR="$HOME/Desktop"
+[ -d "$HOME/Bureau" ] && DESKTOP_DIR="$HOME/Bureau"
+mkdir -p "$DESKTOP_DIR" "$HOME/.local/share/applications"
+cat > "$HOME/.local/share/applications/mini-ia.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Mini IA locale
+Comment=Assistant IA exécuté sur ce Raspberry Pi
+Exec=xdg-open http://127.0.0.1:8080
+Icon=utilities-terminal
+Terminal=false
+Categories=Utility;Education;
+DESKTOP
+cp "$HOME/.local/share/applications/mini-ia.desktop" "$DESKTOP_DIR/Mini-IA-locale.desktop"
+chmod +x "$DESKTOP_DIR/Mini-IA-locale.desktop"
+
 echo
 echo "Installation terminée. Ouvrez http://127.0.0.1:8080 sur le Raspberry Pi."
