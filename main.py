@@ -2662,11 +2662,14 @@ Categories=Utility;
                     "APT peut également mettre à jour les dépendances nécessaires."):
                 return
             try:
+                previous_version = installed_version(package)
                 result = subprocess.run(
                     ["pkexec", "apt", "install", "--only-upgrade", "-y", package],
                     check=False, timeout=900)
                 if result.returncode != 0:
                     raise RuntimeError("La mise à jour a échoué ou a été annulée.")
+                new_version = installed_version(package)
+                record_install(package, "apt", package, previous_version, new_version, action="update")
                 messagebox.showinfo("Raspberry Store", package + " a été mis à jour.")
                 self.check_updates()
             except Exception as error:
