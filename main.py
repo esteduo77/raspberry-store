@@ -1812,7 +1812,7 @@ Categories=Utility;
         details = tk.Text(dialog, height=7, wrap="word", font=("Arial", 9),
                           bg="#f5f6f8", relief="flat", padx=10, pady=8)
         details.pack(fill="both", expand=True, padx=20, pady=(0, 12))
-        details.insert("1.0", install_info + "\\n\\n" + uninstall_info)
+        details.insert("1.0", install_info + "\n\n" + uninstall_info)
         details.config(state="disabled")
         icon_audit = read_icon_audit().get(logo, {})
         icon_source = icon_audit.get("source", "Pas encore contrôlée")
