@@ -294,18 +294,20 @@ class RaspberryStore:
         self.recommended_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.apps_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.compatibility_tab = tk.Frame(self.page_area, bg="#f5f6f8")
-        self.build_install_tab()
-        self.build_apps_tab()
+        # Les pages secondaires sont construites uniquement à leur première ouverture.
+        # Cela évite de scanner les applications et les icônes avant l'affichage de la fenêtre.
+        self._pages_built = set()
+        self._recommended_icon_requests = set()
         self.build_recommended_tab()
-        self.build_updates_tab()
-        self.build_icons_tab()
-        self.build_compatibility_tab()
+        self._pages_built.add("recommended")
         self.show_page("recommended")
-        self.refresh_existing_web_launchers()
-        # Recherche GitHub automatique au démarrage, sans bloquer la fenêtre.
-        self.root.after(1200, self.check_github_updates_on_start)
-        self.root.after(1800, self.check_store_self_update)
-        self.root.after(2600, self.check_tracked_updates_notification)
+        # La mise à jour des anciens lanceurs est différée après l'affichage.
+        self.root.after(1500, lambda: threading.Thread(
+            target=self.refresh_existing_web_launchers, daemon=True).start())
+        # Les contrôles réseau restent différés et ne bloquent pas l'ouverture.
+        self.root.after(2500, self.check_github_updates_on_start)
+        self.root.after(3500, self.check_store_self_update)
+        self.root.after(5000, self.check_tracked_updates_notification)
 
 
     def show_page(self, key):
@@ -319,6 +321,19 @@ class RaspberryStore:
         }
         if key not in pages:
             return
+        # Construction à la demande : les onglets lourds ne ralentissent plus le démarrage.
+        if key not in self._pages_built:
+            builders = {
+                "install": self.build_install_tab,
+                "apps": self.build_apps_tab,
+                "icons": self.build_icons_tab,
+                "updates": self.build_updates_tab,
+                "compatibility": self.build_compatibility_tab,
+            }
+            builder = builders.get(key)
+            if builder:
+                builder()
+                self._pages_built.add(key)
         for frame in pages.values():
             frame[0].place_forget()
         frame, title = pages[key]
@@ -1978,7 +1993,7 @@ Categories=Utility;
     def build_recommended_cards_batch(self):
         """Construit progressivement le catalogue pour ne pas figer la fenêtre."""
         start = self._recommended_build_index
-        stop = min(start + 24, len(self.recommended_apps))
+        stop = min(start + 12, len(self.recommended_apps))
         for index in range(start, stop):
             app_name, description, kind, target, logo = self.recommended_apps[index]
             category = self.recommended_category_for(app_name, kind)
@@ -1993,7 +2008,8 @@ Categories=Utility;
                 logo_box, text=app_name[:1].upper(), bg="#f1f2f5",
                 fg="#e52535", font=("Arial", 20, "bold"))
             logo_label.pack(expand=True, fill="both")
-            self.load_recommended_logo(
+            # L'icône n'est téléchargée que lorsque la carte est réellement visible.
+            card._recommended_logo_request = (
                 logo, logo_label, app_name[:1].upper(), app_name, target, kind)
 
             tk.Label(
@@ -2036,7 +2052,7 @@ Categories=Utility;
             text=f"Chargement des cartes : {stop}/{len(self.recommended_apps)}")
         self.filter_recommended_apps()
         if stop < len(self.recommended_apps):
-            self.root.after(10, self.build_recommended_cards_batch)
+            self.root.after(25, self.build_recommended_cards_batch)
         else:
             self.recommended_count.config(text=f"{len(self.recommended_apps)} applications")
 
@@ -2053,6 +2069,10 @@ Categories=Utility;
                 card.grid(row=row, column=column, sticky="nsew",
                           padx=5, pady=5)
                 self.recommended_cards.grid_columnconfigure(column, weight=1, uniform="appcards")
+                request = getattr(card, "_recommended_logo_request", None)
+                if request and id(card) not in self._recommended_icon_requests:
+                    self._recommended_icon_requests.add(id(card))
+                    self.root.after(80 + visible * 8, lambda args=request: self.load_recommended_logo(*args))
                 visible += 1
         self.recommended_count.config(text=f"{visible} application(s)")
         if visible == 0:
