@@ -2500,6 +2500,86 @@ Categories=Utility;
                         source_dir / "ev3.py", source_dir / "web" / "index.html"]
             if not all(p.is_file() for p in required):
                 raise ValueError("Le paquet ne contient pas tous les fichiers indispensables.")
+
+            # Convertit le lanceur du paquet en véritable fenêtre de bureau intégrée.
+            server_file = source_dir / "server.py"
+            server_source = server_file.read_text(encoding="utf-8")
+            main_start = server_source.find("def main():")
+            main_end = server_source.find('\nif __name__ == "__main__":', main_start)
+            if main_start < 0 or main_end < 0:
+                raise ValueError("Le point d'entrée de EV3 Blocs est introuvable.")
+            desktop_main = '''def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--sans-navigateur", action="store_true")
+    o = p.parse_args()
+
+    try:
+        import webview
+    except ImportError as error:
+        raise RuntimeError(
+            "Le composant de fenêtre intégrée pywebview manque. "
+            "Réinstalle EV3 Blocs depuis Raspberry Store."
+        ) from error
+
+    url = f"http://127.0.0.1:{o.port}/"
+    try:
+        serveur = ThreadingHTTPServer(("127.0.0.1", o.port), Gestionnaire)
+    except OSError as error:
+        raise RuntimeError(
+            "EV3 Blocs est déjà ouvert ou le port local est occupé."
+        ) from error
+
+    threading.Thread(target=surveiller, daemon=True).start()
+    server_thread = threading.Thread(target=serveur.serve_forever, daemon=True)
+    server_thread.start()
+    try:
+        webview.create_window(
+            "EV3 Blocs — LEGO Mindstorms",
+            url,
+            width=1200,
+            height=800,
+            min_size=(900, 600),
+            text_select=True,
+        )
+        webview.start(debug=False)
+    finally:
+        serveur.shutdown()
+        serveur.server_close()
+        deconnecter()
+'''
+            server_file.write_text(
+                server_source[:main_start] + desktop_main + server_source[main_end:],
+                encoding="utf-8",
+            )
+
+            # Prépare pywebview et retire l'ouverture dans un terminal au lancement.
+            installer_file = source_dir / "install.sh"
+            installer_source = installer_file.read_text(encoding="utf-8")
+            dependency_block = (
+                '\\n# Fenêtre de bureau intégrée (sans navigateur externe).\\n'
+                'if ! python3 -c "import webview" >/dev/null 2>&1; then\\n'
+                '  echo "Installation du composant de fenêtre EV3 Blocs…"\\n'
+                '  sudo apt-get update\\n'
+                '  sudo apt-get install -y python3-webview\\n'
+                'fi\\n'
+            )
+            if "python3-webview" not in installer_source:
+                marker = 'SRC=$(cd "$(dirname "$0")" && pwd)\\n'
+                if marker not in installer_source:
+                    raise ValueError("L'installateur EV3 Blocs a un format inattendu.")
+                installer_source = installer_source.replace(
+                    marker, marker + dependency_block, 1
+                )
+            installer_source = installer_source.replace("Terminal=true", "Terminal=false")
+            if "StartupNotify=true" not in installer_source:
+                installer_source = installer_source.replace(
+                    "Terminal=false\\n",
+                    "Terminal=false\\nStartupNotify=true\\n",
+                    1,
+                )
+            installer_file.write_text(installer_source, encoding="utf-8")
+
             import shlex
             command = (
                 "cd " + shlex.quote(str(source_dir)) + " && sh install.sh; "
