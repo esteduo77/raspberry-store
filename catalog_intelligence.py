@@ -138,7 +138,7 @@ def record_operation(name, action, status, detail=""):
         "action": str(action), "status": str(status), "detail": str(detail)[:500]
     }
     with OPERATIONS_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry, ensure_ascii=False) + "\\n")
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def read_operations(limit=100):
