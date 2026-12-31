@@ -1060,7 +1060,7 @@ Categories=Utility;
         name = app_name.casefold()
         if "mini ia locale" in name:
             return "IA & assistants"
-        if "open roberta" in name or "mindstorms ev3" in name:
+        if "open roberta" in name or "pybricks" in name or "mindstorms ev3" in name:
             return "Robotique"
         if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft", "luanti", "minetest")):
             return "Jeux"
@@ -1217,6 +1217,7 @@ Categories=Utility;
             ("Tinkercad", "Créer des modèles 3D et découvrir la conception électronique dans le navigateur.", "webapp", "https://www.tinkercad.com/", "tinkercad"),
             ("Arduino", "Consulter l'environnement et les ressources officielles pour programmer des cartes Arduino.", "web", "https://www.arduino.cc/", "arduino"),
             ("Open Roberta Lab (LEGO EV3)", "Programmer ton robot LEGO MINDSTORMS EV3 avec des blocs visuels, tester des programmes dans le simulateur et afficher le code. La connexion au robot dépend du firmware et du mode USB/Wi-Fi utilisés.", "webapp", "https://lab.open-roberta.org/", "open-roberta"),
+            ("Pybricks Code (LEGO EV3)", "Programmer le LEGO MINDSTORMS EV3 avec des blocs ou Python et communiquer en Bluetooth avec le firmware Pybricks 4.1 ou ultérieur. Sur Raspberry Pi OS, Chromium doit activer les fonctions Web expérimentales pour le Bluetooth.", "webapp", "https://code.pybricks.com/", "pybricks-ev3"),
             ("Mini IA locale", "Assistant IA fonctionnant directement sur le Raspberry Pi, sans envoyer les conversations à un service cloud. Installation longue et modèle léger : réponses parfois lentes.", "mini_ia", "", "mini-ia"),
         ]
 
@@ -1343,6 +1344,7 @@ Categories=Utility;
             "raspberry-pi": ["raspberry-pi"],
             "mini-ia": ["ollama"],
             "open-roberta": ["open-roberta"],
+            "pybricks-ev3": ["pybricks"],
             "pihole": ["pi-hole", "pihole"],
             "inkscape": ["inkscape"],
             "kodi": ["kodi"],
@@ -1487,7 +1489,8 @@ Categories=Utility;
         def desktop_escape(value):
             return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
 
-        command = (f'"{desktop_escape(chromium)}" --app="{desktop_escape(url)}" '
+        bluetooth_flag = " --enable-experimental-web-platform-features" if slug == "pybricks-ev3" else ""
+        command = (f'"{desktop_escape(chromium)}"{bluetooth_flag} --app="{desktop_escape(url)}" '
                    f'--user-data-dir="{desktop_escape(profile)}" '
                    f'--class="{wm_class}" --name="{wm_class}"')
         content = (
