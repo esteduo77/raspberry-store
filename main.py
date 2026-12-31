@@ -2635,7 +2635,7 @@ Categories=Utility;
         tk.Button(actions, text="Analyser les applications", command=self.refresh_compatibility,
                   bg="#e52535", fg="white", relief="flat",
                   font=("Arial", 10, "bold"), padx=12, pady=8).pack(side="left", padx=4)
-        tk.Button(actions, text="Désinstaller le paquet sélectionné", command=self.remove_selected_catalog_app,
+        tk.Button(actions, text="Désinstaller la sélection", command=self.remove_selected_catalog_apps,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         tk.Button(actions, text="Restaurer la version précédente", command=self.rollback_selected_catalog_app,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
