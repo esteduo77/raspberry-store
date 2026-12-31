@@ -1177,7 +1177,7 @@ Categories=Utility;
         name = app_name.casefold()
         if "mini ia locale" in name:
             return "IA & assistants"
-        if "open roberta" in name or "pybricks" in name or "mindstorms ev3" in name:
+        if "open roberta" in name or "pybricks" in name or "mindstorms ev3" in name or "ev3 blocs" in name:
             return "Robotique"
         if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft", "luanti", "minetest")):
             return "Jeux"
@@ -2094,6 +2094,7 @@ Categories=Utility;
             "raspberry-pi": ["raspberry-pi"],
             "mini-ia": ["ollama"],
             "open-roberta": ["open-roberta"],
+            "ev3-blocs": ["lego-mindstorms", "lego"],
             "pybricks-ev3": ["pybricks"],
             "pihole": ["pi-hole", "pihole"],
             "tf1-plus": ["tf1"], "m6-plus": ["m6"],
