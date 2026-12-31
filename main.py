@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -1898,25 +1898,40 @@ Categories=Utility;
         if not slug:
             return None
         cache = ICONS / ("recommended-" + slug + ".png")
-        if cache.is_file() and cache.stat().st_size > 100:
-            return cache
+        # Pour une application native installée, l'icône du paquet local prime sur
+        # une image communautaire précédemment mise en cache.
         local_icon = self.find_local_recommended_icon(slug, app_name or slug, target)
         if local_icon:
             try:
                 shutil.copy2(local_icon, cache)
+                record_icon_audit(slug, "icône locale du système", check_icon_file(cache))
                 return cache
             except OSError:
                 pass
-        for url in self.recommended_logo_urls(slug, target):
+        if cache.is_file() and cache.stat().st_size > 100:
+            record_icon_audit(slug, "cache existant — origine non certifiée", check_icon_file(cache))
+            return cache
+        urls = self.recommended_logo_urls(slug, target)
+        # Pour les services Web, essayer d'abord le favicon du domaine officiel.
+        if target and str(target).startswith(("https://", "http://")):
+            host = urllib.parse.urlparse(str(target)).hostname
+            if host:
+                official = ["https://www.google.com/s2/favicons?domain=" + host + "&sz=128",
+                            "https://icon.horse/icon/" + host]
+                urls = official + [url for url in urls if url not in official]
+        for url in urls:
             try:
                 request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store/1.0"})
                 with urllib.request.urlopen(request, timeout=8) as response:
                     data = response.read(2 * 1024 * 1024 + 1)
                 if 100 < len(data) <= 2 * 1024 * 1024:
                     cache.write_bytes(data)
+                    source = urllib.parse.urlparse(url).hostname or "source inconnue"
+                    record_icon_audit(slug, source, check_icon_file(cache))
                     return cache
             except Exception:
                 continue
+        record_icon_audit(slug, "aucune icône trouvée", False)
         return None
 
     def load_recommended_logo(self, slug, label, fallback, app_name=None, target=None, kind=None):
