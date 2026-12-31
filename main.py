@@ -1114,7 +1114,8 @@ Categories=Utility;
             metadata["id"] = app_id
             metadata["kind"] = "webapp"
             metadata["installed_at"] = int(time.time())
-            metadata["sha256"] = hashlib.sha256(Path(source).read_bytes()).hexdigest()
+            metadata["archive_sha256"] = hashlib.sha256(Path(source).read_bytes()).hexdigest()
+            metadata["entrypoint"] = str(best_candidates[0].relative_to(app_root)) if app_root.parts else str(best_candidates[0])
             if description:
                 metadata["description"] = description
             if category:
