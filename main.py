@@ -1803,6 +1803,11 @@ Categories=Utility;
             command=self.load_more_recommended_cards,
             font=("Arial", 9), padx=10, pady=7)
         self.load_more_button.pack(side="right")
+        self.load_logos_button = tk.Button(
+            batch_row, text="Charger les logos",
+            command=self.load_visible_recommended_logos,
+            font=("Arial", 9), padx=10, pady=7)
+        self.load_logos_button.pack(side="right", padx=(0, 6))
 
         container = tk.Frame(p, bg="#f5f6f8")
         container.pack(fill="both", expand=True, padx=10, pady=(0, 5))
@@ -2079,6 +2084,21 @@ Categories=Utility;
             self.load_more_button.config(
                 text=f"Charger 8 de plus ({remaining} restantes)", state="normal")
 
+    def load_visible_recommended_logos(self):
+        """Télécharge les logos visibles uniquement sur demande explicite."""
+        queued = 0
+        for card, searchable_text, card_category in self.recommended_card_entries:
+            if not card.winfo_ismapped():
+                continue
+            request = getattr(card, "_recommended_logo_request", None)
+            if request and id(card) not in self._recommended_icon_requests:
+                self._recommended_icon_requests.add(id(card))
+                self.load_recommended_logo(*request)
+                queued += 1
+        self.load_logos_button.config(text=f"Logos demandés : {queued}")
+        self.root.after(2500, lambda: self.load_logos_button.config(
+            text="Charger les logos") if self.load_logos_button.winfo_exists() else None)
+
     def filter_recommended_apps(self, *_):
         query = self.recommended_search.get().strip().casefold()
         category = self.recommended_category.get()
@@ -2092,10 +2112,8 @@ Categories=Utility;
                 card.grid(row=row, column=column, sticky="nsew",
                           padx=5, pady=5)
                 self.recommended_cards.grid_columnconfigure(column, weight=1, uniform="appcards")
-                request = getattr(card, "_recommended_logo_request", None)
-                if request and id(card) not in self._recommended_icon_requests:
-                    self._recommended_icon_requests.add(id(card))
-                    self.root.after(80 + visible * 8, lambda args=request: self.load_recommended_logo(*args))
+                # Les icônes distantes ne sont jamais téléchargées pendant la navigation.
+                # Elles sont chargées seulement après un clic explicite sur le bouton dédié.
                 visible += 1
         self.recommended_count.config(text=f"{visible} application(s)")
         if visible == 0:
@@ -2174,16 +2192,8 @@ Categories=Utility;
         if not slug:
             return None
         cache = ICONS / ("recommended-" + slug + ".png")
-        # Pour une application native installée, l'icône du paquet local prime sur
-        # une image communautaire précédemment mise en cache.
-        local_icon = self.find_local_recommended_icon(slug, app_name or slug, target)
-        if local_icon:
-            try:
-                shutil.copy2(local_icon, cache)
-                record_icon_audit(slug, "icône locale du système", check_icon_file(cache))
-                return cache
-            except OSError:
-                pass
+        # Ne pas parcourir tout le système de fichiers pour chaque logo :
+        # le cache est vérifié immédiatement, puis la source distante sur demande.
         if cache.is_file() and cache.stat().st_size > 100 and not (
                 target and str(target).startswith(("https://", "http://"))):
             record_icon_audit(slug, "cache existant — origine non certifiée", check_icon_file(cache))
@@ -2199,7 +2209,7 @@ Categories=Utility;
         for url in urls:
             try:
                 request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store/1.0"})
-                with urllib.request.urlopen(request, timeout=8) as response:
+                with urllib.request.urlopen(request, timeout=3) as response:
                     data = response.read(2 * 1024 * 1024 + 1)
                 if 100 < len(data) <= 2 * 1024 * 1024:
                     cache.write_bytes(data)
