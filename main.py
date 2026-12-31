@@ -1818,22 +1818,30 @@ Categories=Utility;
                  font=("Arial", 17, "bold"), wraplength=470).pack(anchor="w", padx=20, pady=(18, 4))
         tk.Label(dialog, text=category + "  •  " + kind.upper(),
                  bg="white", fg="#e52535", font=("Arial", 9, "bold")).pack(anchor="w", padx=20)
+        known = next((entry[4] for entry in getattr(self, "compatibility_entries", [])
+                       if entry[1] == kind and entry[2] == target), None)
+        if known is not None and "installed" in known:
+            state_text = "État : installée sur cet appareil" if known["installed"] else "État : non installée"
+        else:
+            state_text = "État : lance le diagnostic Pi 4 pour vérifier cet appareil"
+        tk.Label(dialog, text=state_text, bg="white", fg="#555555",
+                 font=("Arial", 9)).pack(anchor="w", padx=20, pady=(3, 0))
         tk.Label(dialog, text=description, bg="white", fg="#555555",
                  font=("Arial", 10), wraplength=470, justify="left").pack(anchor="w", padx=20, pady=12)
         if kind == "apt":
-            install_info = "Source : dépôts APT configurés sur ce Raspberry Pi\\nCommande : pkexec apt install -y " + str(target)
+            install_info = "Source : dépôts APT configurés sur ce Raspberry Pi\nCommande : pkexec apt install -y " + str(target)
             uninstall_info = "Retrait : pkexec apt remove -y " + str(target)
         elif kind == "flatpak":
-            install_info = "Source : Flathub\\nIdentifiant : " + str(target) + "\\nInstallation dans le profil utilisateur Flatpak."
+            install_info = "Source : Flathub\nIdentifiant : " + str(target) + "\nInstallation dans le profil utilisateur Flatpak."
             uninstall_info = "Retrait : flatpak uninstall --user " + str(target)
         elif kind in ("webapp", "google_webapp"):
-            install_info = "Source Web officielle : " + str(target) + "\\nRaspberry Store crée un raccourci et un profil Chromium dédié."
+            install_info = "Source Web officielle : " + str(target) + "\nRaspberry Store crée un raccourci et un profil Chromium dédié."
             uninstall_info = "Retrait : supprime les raccourcis Raspberry Store; les données de connexion sont conservées."
         elif kind in ("web", "local"):
-            install_info = "Type : lien Web, aucun paquet Linux n'est installé.\\nAdresse : " + str(target or "à configurer")
+            install_info = "Type : lien Web, aucun paquet Linux n'est installé.\nAdresse : " + str(target or "à configurer")
             uninstall_info = "Aucun paquet à désinstaller."
         else:
-            install_info = "Installateur spécifique Raspberry Store : " + str(kind) + "\\nCible : " + str(target)
+            install_info = "Installateur spécifique Raspberry Store : " + str(kind) + "\nCible : " + str(target)
             uninstall_info = "Consulte la fiche et le diagnostic avant toute opération; le retrait peut nécessiter une procédure dédiée."
         tk.Label(dialog, text="Installation et désinstallation",
                  bg="white", fg="#202124", font=("Arial", 10, "bold")).pack(anchor="w", padx=20, pady=(5, 3))
@@ -2656,6 +2664,13 @@ Categories=Utility;
             results = []
             for name, description, kind, target, logo in apps:
                 result = audit_app(name, kind, target)
+                if kind == "apt":
+                    result["installed"] = is_apt_installed(target)
+                elif kind == "flatpak":
+                    result["installed"] = is_flatpak_installed(target)
+                elif kind in ("webapp", "google_webapp"):
+                    shortcut = DESKTOP / ("raspberry-store-" + logo + ".desktop")
+                    result["installed"] = shortcut.is_file()
                 results.append((name, kind, target, logo, result))
             def finish():
                 self.compatibility_list.delete(0, tk.END)
@@ -2663,13 +2678,8 @@ Categories=Utility;
                 counts = {"repo": 0, "unknown": 0, "incompatible": 0}
                 for name, kind, target, logo, result in results:
                     counts[result["status"]] = counts.get(result["status"], 0) + 1
-                    if kind == "apt":
-                        installed_state = "Installée" if is_apt_installed(target) else "Non installée"
-                    elif kind == "flatpak":
-                        installed_state = "Installée" if is_flatpak_installed(target) else "Non installée"
-                    elif kind in ("webapp", "google_webapp"):
-                        shortcut = DESKTOP / ("raspberry-store-" + logo + ".desktop")
-                        installed_state = "Installée" if shortcut.is_file() else "Non installée"
+                    if "installed" in result:
+                        installed_state = "Installée" if result["installed"] else "Non installée"
                     else:
                         installed_state = "État local non suivi"
                     self.compatibility_list.insert(
