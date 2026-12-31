@@ -2557,15 +2557,15 @@ Categories=Utility;
             installer_file = source_dir / "install.sh"
             installer_source = installer_file.read_text(encoding="utf-8")
             dependency_block = (
-                '\\n# Fenêtre de bureau intégrée (sans navigateur externe).\\n'
-                'if ! python3 -c "import webview" >/dev/null 2>&1; then\\n'
-                '  echo "Installation du composant de fenêtre EV3 Blocs…"\\n'
-                '  sudo apt-get update\\n'
-                '  sudo apt-get install -y python3-webview\\n'
-                'fi\\n'
+                '\n# Fenêtre de bureau intégrée (sans navigateur externe).\n'
+                'if ! python3 -c "import webview" >/dev/null 2>&1; then\n'
+                '  echo "Installation du composant de fenêtre EV3 Blocs…"\n'
+                '  sudo apt-get update\n'
+                '  sudo apt-get install -y python3-webview\n'
+                'fi\n'
             )
             if "python3-webview" not in installer_source:
-                marker = 'SRC=$(cd "$(dirname "$0")" && pwd)\\n'
+                marker = 'SRC=$(cd "$(dirname "$0")" && pwd)\n'
                 if marker not in installer_source:
                     raise ValueError("L'installateur EV3 Blocs a un format inattendu.")
                 installer_source = installer_source.replace(
@@ -2574,8 +2574,8 @@ Categories=Utility;
             installer_source = installer_source.replace("Terminal=true", "Terminal=false")
             if "StartupNotify=true" not in installer_source:
                 installer_source = installer_source.replace(
-                    "Terminal=false\\n",
-                    "Terminal=false\\nStartupNotify=true\\n",
+                    "Terminal=false\n",
+                    "Terminal=false\nStartupNotify=true\n",
                     1,
                 )
             installer_file.write_text(installer_source, encoding="utf-8")
