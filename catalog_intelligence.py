@@ -147,3 +147,15 @@ def read_operations(limit=100):
         return [json.loads(line) for line in lines if line.strip()]
     except Exception:
         return []
+
+
+def is_apt_installed(package):
+    code, out, _ = _run(["dpkg-query", "-W", "-f=${Status}", package])
+    return code == 0 and out == "install ok installed"
+
+
+def is_flatpak_installed(app_id):
+    if not shutil.which("flatpak"):
+        return False
+    code, out, _ = _run(["flatpak", "list", "--app", "--columns=application"], timeout=30)
+    return code == 0 and app_id in out.splitlines()
