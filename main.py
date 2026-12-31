@@ -1930,6 +1930,7 @@ Categories=Utility;
         if not dialog.winfo_exists():
             return
         if getattr(self, "_install_queue_cancelled", False):
+            progress.config(text="File arrêtée : {} / {} opération(s) traitée(s).".format(position, len(queue_items)))
             return
         if position >= len(queue_items):
             progress.config(text=f"File terminée : {len(queue_items)} application(s) traitée(s).")
