@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -1814,7 +1814,6 @@ Categories=Utility;
         details.pack(fill="both", expand=True, padx=20, pady=(0, 12))
         details.insert("1.0", install_info + "\\n\\n" + uninstall_info)
         details.config(state="disabled")
-        last = next((item for item in reversed(read_icon_audit()) if item == logo), None)
         icon_audit = read_icon_audit().get(logo, {})
         icon_source = icon_audit.get("source", "Pas encore contrôlée")
         tk.Label(dialog, text="Icône : " + icon_source,
@@ -1885,6 +1884,9 @@ Categories=Utility;
         tk.Button(controls, text="Démarrer la file", command=begin,
                   bg="#e52535", fg="white", relief="flat",
                   font=("Arial", 9, "bold"), padx=12, pady=7).pack(side="right")
+        tk.Button(controls, text="Arrêter après l'opération",
+                  command=lambda: setattr(self, "_install_queue_cancelled", True),
+                  font=("Arial", 9), padx=8, pady=7).pack(side="right", padx=6)
         tk.Button(controls, text="Fermer", command=dialog.destroy,
                   font=("Arial", 9), padx=10, pady=7).pack(side="right", padx=6)
 
@@ -2633,8 +2635,17 @@ Categories=Utility;
                 counts = {"repo": 0, "unknown": 0, "incompatible": 0}
                 for name, kind, target, logo, result in results:
                     counts[result["status"]] = counts.get(result["status"], 0) + 1
+                    if kind == "apt":
+                        installed_state = "Installée" if is_apt_installed(target) else "Non installée"
+                    elif kind == "flatpak":
+                        installed_state = "Installée" if is_flatpak_installed(target) else "Non installée"
+                    elif kind in ("webapp", "google_webapp"):
+                        shortcut = DESKTOP / ("raspberry-store-" + logo + ".desktop")
+                        installed_state = "Installée" if shortcut.is_file() else "Non installée"
+                    else:
+                        installed_state = "État local non suivi"
                     self.compatibility_list.insert(
-                        tk.END, f"{result['label']}  •  {name} — {result['detail']}")
+                        tk.END, "{}  •  {}  •  {} — {}".format(installed_state, result["label"], name, result["detail"]))
                 self.compatibility_status.config(
                     text=f"Analyse terminée : {counts['repo']} disponibles selon les dépôts, "
                          f"{counts['unknown']} non vérifiées, {counts['incompatible']} incompatibles. "
