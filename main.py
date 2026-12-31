@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -1908,7 +1908,8 @@ Categories=Utility;
                 return cache
             except OSError:
                 pass
-        if cache.is_file() and cache.stat().st_size > 100:
+        if cache.is_file() and cache.stat().st_size > 100 and not (
+                target and str(target).startswith(("https://", "http://"))):
             record_icon_audit(slug, "cache existant — origine non certifiée", check_icon_file(cache))
             return cache
         urls = self.recommended_logo_urls(slug, target)
@@ -2407,6 +2408,8 @@ Categories=Utility;
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         tk.Button(actions, text="Restaurer la version précédente", command=self.rollback_selected_catalog_app,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
+        tk.Button(actions, text="Vérifier les icônes", command=self.audit_catalog_icons,
+                  font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         self.compatibility_list = tk.Listbox(p, height=18, font=("Arial", 9),
                                              selectmode=tk.SINGLE, exportselection=False)
         self.compatibility_list.pack(fill="both", expand=True, padx=14, pady=8)
@@ -2441,6 +2444,38 @@ Categories=Utility;
                     text=f"Analyse terminée : {counts['repo']} disponibles selon les dépôts, "
                          f"{counts['unknown']} non vérifiées, {counts['incompatible']} incompatibles. "
                          "La présence dans APT ne prouve pas que l'application se lance correctement.")
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+        threading.Thread(target=worker, daemon=True).start()
+
+    def audit_catalog_icons(self):
+        self.compatibility_status.config(text="Vérification des icônes : sources locales et domaines officiels…")
+        apps = list(self.recommended_apps)
+        def worker():
+            available = 0
+            missing = []
+            for name, description, kind, target, logo in apps:
+                path = self.ensure_recommended_logo(logo, name, target, kind)
+                if path and check_icon_file(path):
+                    available += 1
+                else:
+                    missing.append(name)
+            audit = read_icon_audit()
+            official = sum(1 for item in audit.values()
+                           if "google.com" in item.get("source", "")
+                           or "icon.horse" in item.get("source", "")
+                           or item.get("source") == "icône locale du système")
+            def finish():
+                self.compatibility_status.config(
+                    text=f"Contrôle terminé : {available}/{len(apps)} icônes présentes. "
+                         f"{official} sources locales ou domaines de favicon reconnus; "
+                         f"{len(missing)} icônes absentes. Les autres images peuvent provenir du catalogue communautaire; "
+                         "une image est présente, mais son identité officielle reste à confirmer.")
+                if missing:
+                    messagebox.showwarning("Icônes manquantes",
+                                           "Icône introuvable pour : " + ", ".join(missing[:12]))
             try:
                 self.root.after(0, finish)
             except tk.TclError:
