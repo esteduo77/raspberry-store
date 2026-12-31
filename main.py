@@ -872,17 +872,23 @@ Categories=Utility;
         else:
             try:
                 with source.open("rb") as file:
-                    header = file.read(20)
-                if len(header) < 20 or header[:4] != b"\x7fELF":
+                    header = file.read(64)
+                if len(header) < 20 or header[:4] != b"\\x7fELF":
                     package_arch = "inconnue"
                 else:
                     endian = "<" if header[5] == 1 else ">" if header[5] == 2 else None
-                    if endian:
-                        machine = struct.unpack(endian + "H", header[18:20])[0]
-                        package_arch = {
-                            3: "i386", 40: "arm", 62: "amd64",
-                            183: "arm64"
-                        }.get(machine, "inconnue")
+                    elf_class = {1: 32, 2: 64}.get(header[4])
+                    machine = struct.unpack(endian + "H", header[18:20])[0] if endian else -1
+                    package_arch = {
+                        3: "i386", 40: "arm", 62: "amd64",
+                        183: "arm64"
+                    }.get(machine, "inconnue")
+                    expected_class = {
+                        "i386": 32, "arm": 32, "amd64": 64, "arm64": 64
+                    }.get(package_arch)
+                    if expected_class and elf_class != expected_class:
+                        package_arch = "inconnue"
+                        details = "L'en-tête ELF présente une classe incohérente avec son type de processeur."
             except OSError:
                 package_arch = "inconnue"
 
@@ -907,6 +913,24 @@ Categories=Utility;
                 "Veux-tu continuer ?")
 
         compatible = package_arch == host
+        # Simuler la résolution des dépendances DEB sans modifier le système.
+        if file_type == "deb" and package_arch in (host, "all") and shutil.which("apt-get"):
+            simulation = subprocess.run(
+                ["apt-get", "--simulate", "install", str(source)],
+                capture_output=True, text=True, check=False, timeout=90,
+                env={**__import__("os").environ, "LC_ALL": "C"})
+            if simulation.returncode != 0:
+                messagebox.showerror(
+                    "Dépendances incompatibles",
+                    "APT ne peut pas résoudre les dépendances de ce paquet sur ce Raspberry Pi.\\n\\n"
+                    + (simulation.stderr.strip()[-1800:] or simulation.stdout.strip()[-1800:]))
+                return False
+            if any(line.startswith("Remv ") for line in simulation.stdout.splitlines()):
+                if not messagebox.askyesno(
+                        "Conflit de dépendances",
+                        "La simulation APT prévoit de retirer des paquets existants. "
+                        "L'installation peut affecter d'autres applications. Continuer ?"):
+                    return False
         if file_type == "appimage" and host == "arm64" and package_arch == "arm":
             details = (
                 "Un AppImage ARM 32 bits peut nécessiter des bibliothèques 32 bits "
