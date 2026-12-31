@@ -1060,6 +1060,8 @@ Categories=Utility;
         name = app_name.casefold()
         if "mini ia locale" in name:
             return "IA & assistants"
+        if "open roberta" in name or "mindstorms ev3" in name:
+            return "Robotique"
         if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft", "luanti", "minetest")):
             return "Jeux"
         if any(word in name for word in ("google", "youtube", "gmail")):
@@ -1214,6 +1216,7 @@ Categories=Utility;
             ("W3Schools", "Apprendre et tester des exemples de développement web.", "web", "https://www.w3schools.com/", "w3schools"),
             ("Tinkercad", "Créer des modèles 3D et découvrir la conception électronique dans le navigateur.", "webapp", "https://www.tinkercad.com/", "tinkercad"),
             ("Arduino", "Consulter l'environnement et les ressources officielles pour programmer des cartes Arduino.", "web", "https://www.arduino.cc/", "arduino"),
+            ("Open Roberta Lab (LEGO EV3)", "Programmer ton robot LEGO MINDSTORMS EV3 avec des blocs visuels, tester des programmes dans le simulateur et afficher le code. La connexion au robot dépend du firmware et du mode USB/Wi-Fi utilisés.", "webapp", "https://lab.open-roberta.org/", "open-roberta"),
             ("Mini IA locale", "Assistant IA fonctionnant directement sur le Raspberry Pi, sans envoyer les conversations à un service cloud. Installation longue et modèle léger : réponses parfois lentes.", "mini_ia", "", "mini-ia"),
         ]
 
@@ -1234,7 +1237,7 @@ Categories=Utility;
         self.recommended_category = tk.StringVar(value="Toutes")
         category_picker = ttk.Combobox(
             filter_row, textvariable=self.recommended_category, state="readonly",
-            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Éducation", "IA & assistants", "Google", "Création & code", "Multimédia",
+            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Éducation", "IA & assistants", "Robotique", "Google", "Création & code", "Multimédia",
                     "Productivité", "Outils système", "Internet & services"),
             width=22)
         category_picker.pack(side="left")
@@ -1339,6 +1342,7 @@ Categories=Utility;
         aliases = {
             "raspberry-pi": ["raspberry-pi"],
             "mini-ia": ["ollama"],
+            "open-roberta": ["open-roberta"],
             "pihole": ["pi-hole", "pihole"],
             "inkscape": ["inkscape"],
             "kodi": ["kodi"],
