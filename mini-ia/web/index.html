@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini IA locale</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.5 system-ui,sans-serif;max-width:700px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:0 12px;box-sizing:border-box}
+header{display:flex;justify-content:space-between;align-items:center}
+#log{flex:1;overflow:auto}
+.m{white-space:pre-wrap;padding:8px 12px;border-radius:10px;margin:8px 0;border:1px solid #8885}
+.user{background:#8882;margin-left:15%}
+form{display:flex;gap:8px;padding:12px 0}
+input{flex:1;font:inherit;padding:8px}
+button{font:inherit;padding:8px 14px}
+</style>
+<header><h1>Mini IA locale</h1><button id="new" type="button">Nouvelle discussion</button></header>
+<div id="log" aria-live="polite"></div>
+<form><label for="q" hidden>Votre question</label><input id="q" placeholder="Votre question…" autocomplete="off" required><button id="send">Envoyer</button></form>
+<script>
+const log = document.getElementById('log'), q = document.getElementById('q'), send = document.getElementById('send');
+const system = {role:'system', content:'Tu es un assistant utile. Réponds en français, brièvement.'};
+let history = [], controller = null;
+function bubble(cls, text) {
+  const el = document.createElement('div');
+  el.className = 'm ' + cls; el.textContent = text; log.append(el);
+  log.scrollTop = log.scrollHeight; return el;
+}
+document.getElementById('new').onclick = () => { controller?.abort(); history = []; log.textContent = ''; };
+document.querySelector('form').onsubmit = async e => {
+  e.preventDefault(); const question = q.value.trim();
+  if (!question || send.disabled) return;
+  q.value = ''; send.disabled = true; bubble('user', question);
+  const out = bubble('bot', '…'), messages = history.slice(-6).concat({role:'user', content:question});
+  let answer = '', buffer = ''; controller = new AbortController();
+  try {
+    const res = await fetch('/v1/chat/completions', {method:'POST', signal:controller.signal,
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:[system, ...messages], stream:true, max_tokens:400, temperature:0.7, top_p:0.8, presence_penalty:1.5})});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    for (;;) {
+      const {done, value} = await reader.read(); if (done) break;
+      buffer += decoder.decode(value, {stream:true}); const lines = buffer.split('\n'); buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ') || line.includes('[DONE]')) continue;
+        answer += JSON.parse(line.slice(6)).choices?.[0]?.delta?.content || '';
+        if (answer) out.textContent = answer; log.scrollTop = log.scrollHeight;
+      }
+    }
+    history = messages.concat({role:'assistant', content:answer});
+  } catch (err) {
+    if (err.name !== 'AbortError') out.textContent = 'Erreur : ' + err.message + ' (le modèle charge peut-être encore)';
+  } finally { send.disabled = false; q.focus(); }
+};
+</script>
+</html>
