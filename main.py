@@ -1058,6 +1058,8 @@ Categories=Utility;
 
     def recommended_category_for(self, app_name, kind):
         name = app_name.casefold()
+        if "mini ia locale" in name:
+            return "IA & assistants"
         if any(word in name for word in ("supertux", "0 a.d.", "wesnoth", "openttd", "hedgewars", "neverball", "2048", "minecraft", "luanti", "minetest")):
             return "Jeux"
         if any(word in name for word in ("google", "youtube", "gmail")):
@@ -1212,6 +1214,7 @@ Categories=Utility;
             ("W3Schools", "Apprendre et tester des exemples de développement web.", "web", "https://www.w3schools.com/", "w3schools"),
             ("Tinkercad", "Créer des modèles 3D et découvrir la conception électronique dans le navigateur.", "webapp", "https://www.tinkercad.com/", "tinkercad"),
             ("Arduino", "Consulter l'environnement et les ressources officielles pour programmer des cartes Arduino.", "web", "https://www.arduino.cc/", "arduino"),
+            ("Mini IA locale", "Assistant IA fonctionnant directement sur le Raspberry Pi, sans envoyer les conversations à un service cloud. Installation longue et modèle léger : réponses parfois lentes.", "mini_ia", "", "mini-ia"),
         ]
 
         toolbar = tk.Frame(p, bg="#f5f6f8")
@@ -1335,6 +1338,7 @@ Categories=Utility;
         # Plusieurs noms sont essayés pour couvrir les variantes du catalogue d'icônes.
         aliases = {
             "raspberry-pi": ["raspberry-pi"],
+            "mini-ia": ["ollama"],
             "pihole": ["pi-hole", "pihole"],
             "inkscape": ["inkscape"],
             "kodi": ["kodi"],
@@ -1646,6 +1650,60 @@ Categories=Utility;
             self.install_status.config(text="Installation de Scratch Link échouée", fg="#e52535")
             messagebox.showerror("Installation de Scratch Link", str(error))
 
+    def install_mini_ia(self):
+        """Télécharge les sources Mini IA du dépôt puis ouvre l'installateur dans un terminal."""
+        if not messagebox.askyesno(
+                "Installer Mini IA locale",
+                "Cette application télécharge un modèle d'environ 0,5 Go et compile llama.cpp. "
+                "L'installation peut durer plus de 30 minutes sur Raspberry Pi 4 et utilise "
+                "plusieurs Go d'espace disque.\n\n"
+                "Le serveur sera limité à 127.0.0.1 : il ne sera pas accessible aux autres appareils "
+                "du réseau. Continuer ?"):
+            return
+        terminal = shutil.which("lxterminal") or shutil.which("x-terminal-emulator")
+        if not terminal:
+            messagebox.showerror(
+                "Terminal introuvable",
+                "Aucun terminal graphique n'a été trouvé. Vérifie que Raspberry Pi OS Desktop est installé.")
+            return
+        staging = BASE / "mini-ia-installer"
+        try:
+            (staging / "web").mkdir(parents=True, exist_ok=True)
+            base_url = "https://raw.githubusercontent.com/esteduo77/raspberry-store/main/mini-ia/"
+            downloads = {
+                "install.sh": base_url + "install.sh",
+                "chat.py": base_url + "chat.py",
+                "web/index.html": base_url + "web/index.html",
+            }
+            for relative, url in downloads.items():
+                request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    data = response.read(2 * 1024 * 1024 + 1)
+                if not data or len(data) > 2 * 1024 * 1024:
+                    raise RuntimeError("Fichier d'installation invalide : " + relative)
+                destination = staging / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(data)
+            installer = staging / "install.sh"
+            installer.chmod(0o755)
+            import shlex
+            command = (
+                "cd " + shlex.quote(str(staging)) + " && ./install.sh; "
+                "status=$?; echo; "
+                "if [ $status -eq 0 ]; then "
+                "echo 'Mini IA est installée. Appuie sur Entrée pour fermer.'; "
+                "else echo 'Installation interrompue ou en erreur. Consulte les messages ci-dessus.'; fi; "
+                "read -r _"
+            )
+            subprocess.Popen([terminal, "-e", "bash", "-lc", command])
+            messagebox.showinfo(
+                "Installation lancée",
+                "L'installation de Mini IA a été ouverte dans un terminal. "
+                "Garde cette fenêtre ouverte jusqu'à la fin.\n\n"
+                "Après installation, ouvre http://127.0.0.1:8080 sur le Raspberry Pi.")
+        except Exception as error:
+            messagebox.showerror("Installation impossible", str(error))
+
     def install_recommended(self, index=None):
         if index is None:
             messagebox.showinfo("Raspberry Store", "Choisis une application dans les cartes.")
@@ -1653,6 +1711,9 @@ Categories=Utility;
         app_name, description, kind, target, logo = self.recommended_apps[index]
         if kind == "pyscrlink":
             self.install_pyscrlink()
+            return
+        if kind == "mini_ia":
+            self.install_mini_ia()
             return
         if kind == "community":
             messagebox.showinfo(
