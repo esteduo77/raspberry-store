@@ -1361,7 +1361,7 @@ Categories=Utility;
             ("Arduino", "Consulter l'environnement et les ressources officielles pour programmer des cartes Arduino.", "web", "https://www.arduino.cc/", "arduino"),
             ("Open Roberta Lab (LEGO EV3)", "Programmer ton robot LEGO MINDSTORMS EV3 avec des blocs visuels, tester des programmes dans le simulateur et afficher le code. La connexion au robot dépend du firmware et du mode USB/Wi-Fi utilisés.", "webapp", "https://lab.open-roberta.org/", "open-roberta"),
             ("Pybricks Code (LEGO EV3)", "Programmer le LEGO MINDSTORMS EV3 avec des blocs ou Python et communiquer en Bluetooth avec le firmware Pybricks 4.1 ou ultérieur. Sur Raspberry Pi OS, Chromium doit activer les fonctions Web expérimentales pour le Bluetooth.", "webapp", "https://code.pybricks.com/", "pybricks-ev3"),
-            ("EV3 Blocs (LEGO Mindstorms)", "Programmer la brique LEGO EV3 avec des blocs visuels : moteurs, capteurs, écran et sons. Connexion USB ou Bluetooth, avec mode simulation. L’archive ev3-blocs.zip doit être présente sur le Raspberry Pi.", "ev3_blocs", "", "ev3-blocs"),
+            ("EV3 Blocs (LEGO Mindstorms)", "Programmer la brique LEGO EV3 avec des blocs visuels : moteurs, capteurs, écran et sons. Connexion USB ou Bluetooth, avec mode simulation. Le paquet est téléchargé automatiquement depuis GitHub.", "ev3_blocs", "", "ev3-blocs"),
             ("Mini IA locale", "Assistant IA fonctionnant directement sur le Raspberry Pi, sans envoyer les conversations à un service cloud. Installation longue et modèle léger : réponses parfois lentes.", "mini_ia", "", "mini-ia"),
             ("GNOME Calculator", "Application productivité : GNOME Calculator. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-calculator", "gnome-calculator"),
             ("GNOME Calendar", "Application productivité : GNOME Calendar. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-calendar", "gnome-calendar"),
@@ -2455,41 +2455,40 @@ Categories=Utility;
             messagebox.showerror("Installation de Scratch Link", str(error))
 
     def install_ev3_blocs(self):
-        """Installe EV3 Blocs depuis l'archive fournie par l'utilisateur."""
-        filename = filedialog.askopenfilename(
-            title="Choisir l'archive EV3 Blocs",
-            filetypes=[("Archive EV3 Blocs", "*.zip"), ("Tous les fichiers", "*.*")])
-        if not filename:
-            return
+        """Télécharge puis installe EV3 Blocs depuis le dépôt officiel Motamii."""
+        url = "https://github.com/esteduo77/legoEV3-pi/raw/refs/heads/main/ev3-blocs.zip"
         if not messagebox.askyesno(
                 "Installer EV3 Blocs",
-                "L'application va être installée dans ton espace utilisateur. "
-                "Son installateur demandera ensuite une autorisation administrateur "
-                "pour ajouter la règle d'accès USB à la brique EV3.\n\n"
-                "La connexion Bluetooth nécessite un appairage préalable. Continuer ?"):
+                "Le paquet EV3 Blocs va être téléchargé depuis GitHub puis installé dans ton espace utilisateur. "
+                "L'installateur demandera une autorisation administrateur uniquement pour ajouter la règle "
+                "d'accès USB à la brique EV3. La connexion Bluetooth nécessite un appairage préalable. Continuer ?"):
             return
         terminal = shutil.which("lxterminal") or shutil.which("x-terminal-emulator")
         if not terminal:
             messagebox.showerror("Terminal introuvable", "Aucun terminal graphique n'a été trouvé.")
             return
         staging = BASE / "ev3-blocs-source"
+        archive = BASE / "ev3-blocs-download.zip"
         try:
-            archive = Path(filename)
-            if not zipfile.is_zipfile(archive):
-                raise ValueError("Le fichier sélectionné n'est pas une archive ZIP valide.")
+            import urllib.request
             staging.mkdir(parents=True, exist_ok=True)
+            request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+            with urllib.request.urlopen(request, timeout=30) as response, archive.open("wb") as target:
+                shutil.copyfileobj(response, target)
+            if archive.stat().st_size > 8 * 1024 * 1024 or not zipfile.is_zipfile(archive):
+                raise ValueError("Le paquet téléchargé est invalide ou dépasse 8 Mo.")
             total = 0
             with zipfile.ZipFile(archive) as z:
                 members = [m for m in z.infolist() if not m.is_dir()]
                 if len(members) > 80:
-                    raise ValueError("L'archive contient trop de fichiers.")
+                    raise ValueError("Le paquet contient trop de fichiers.")
                 for member in members:
                     rel = PurePosixPath(member.filename)
                     if rel.is_absolute() or ".." in rel.parts or not rel.parts or rel.parts[0] != "ev3-blocs":
-                        raise ValueError("Chemin inattendu dans l'archive : " + member.filename)
+                        raise ValueError("Chemin inattendu dans le paquet : " + member.filename)
                     total += member.file_size
                     if total > 8 * 1024 * 1024:
-                        raise ValueError("L'archive dépasse la taille maximale autorisée.")
+                        raise ValueError("Le paquet décompressé dépasse 8 Mo.")
                 for member in members:
                     rel = PurePosixPath(member.filename)
                     destination = staging.joinpath(*rel.parts)
@@ -2500,7 +2499,7 @@ Categories=Utility;
             required = [source_dir / "install.sh", source_dir / "server.py",
                         source_dir / "ev3.py", source_dir / "web" / "index.html"]
             if not all(p.is_file() for p in required):
-                raise ValueError("L'archive ne contient pas tous les fichiers indispensables.")
+                raise ValueError("Le paquet ne contient pas tous les fichiers indispensables.")
             import shlex
             command = (
                 "cd " + shlex.quote(str(source_dir)) + " && sh install.sh; "
@@ -2511,9 +2510,13 @@ Categories=Utility;
             subprocess.Popen([terminal, "-e", "bash", "-lc", command])
             messagebox.showinfo(
                 "Installation lancée",
-                "L'installation d'EV3 Blocs a été ouverte dans un terminal. "
+                "Le paquet EV3 Blocs a été téléchargé. L'installation est ouverte dans un terminal. "
                 "Garde la fenêtre ouverte et valide la demande d'autorisation USB si tu souhaites utiliser le câble.")
         except Exception as error:
+            try:
+                archive.unlink(missing_ok=True)
+            except Exception:
+                pass
             messagebox.showerror("Installation impossible", str(error))
 
     def install_mini_ia(self):
