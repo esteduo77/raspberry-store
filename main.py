@@ -699,25 +699,41 @@ class RaspberryStore:
             return
         folder, app_id, name = self.installed_app_entries[selection[0]]
         if not messagebox.askyesno(
-                "Supprimer l'application",
-                f"Supprimer {name} de Raspberry Store ?\n\n"
-                "Cela supprimera son dossier et son raccourci Raspberry Store sur le bureau. "
-                "Les paquets installés par APT ou Flatpak ne seront pas désinstallés."):
+                "Désinstallation complète",
+                f"Désinstaller {name} ?\n\n"
+                "Raspberry Store supprimera les fichiers installés dans son dossier "
+                "et les raccourcis qu'il a créés. Les profils et données enregistrés "
+                "ailleurs sur le système ne seront pas touchés."):
             return
         try:
             root_apps = APPS.resolve()
             safe_folder = folder.resolve()
             if safe_folder.parent != root_apps or safe_folder == root_apps:
                 raise ValueError("Le dossier sélectionné n'est pas un dossier d'application autorisé.")
+            metadata_file = safe_folder / "application.json"
+            metadata = {}
+            if metadata_file.is_file():
+                try:
+                    metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    metadata = {}
+            if metadata.get("id") not in (None, app_id):
+                raise ValueError("L'identifiant de l'application ne correspond pas au dossier.")
+            shortcut_names = {
+                f"Raspberry-Store-{app_id}.desktop",
+                f"raspberry-store-{app_id}.desktop"
+            }
+            for shortcut_dir in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
+                for shortcut_name in shortcut_names:
+                    candidate = shortcut_dir / shortcut_name
+                    if candidate.is_file() and candidate.is_relative_to(shortcut_dir):
+                        candidate.unlink()
             shutil.rmtree(safe_folder)
-            shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
-            if shortcut.is_file():
-                shortcut.unlink()
             self.refresh_installed_apps()
             self.refresh_icons()
-            self.install_status.config(text="Application supprimée : " + name, fg="#16833b")
+            self.install_status.config(text="Désinstallation complète : " + name, fg="#16833b")
         except Exception as error:
-            messagebox.showerror("Suppression impossible", str(error))
+            messagebox.showerror("Désinstallation impossible", str(error))
 
     def create_file_shortcut(self, name, app_folder, app_id, command,
                              icon="applications-internet", terminal=False):
@@ -895,19 +911,34 @@ Categories=Utility;
             return
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
-        destination.mkdir(parents=True)
-        target = destination / source.name
-        shutil.copy2(source, target)
-        target.chmod(target.stat().st_mode | 0o111)
-        command = f'"{target}"'
-        selected_icon = self.choose_application_icon(name, source.parent, destination)
-        self.create_file_shortcut(name, destination, app_id, command, icon=selected_icon)
-        self.install_status.config(text="AppImage ajouté : " + name, fg="#16833b")
-        messagebox.showinfo(
-            "Raspberry Store",
-            "Le fichier AppImage est prêt.\n"
-            "Il doit être compatible avec l'architecture et le système du Raspberry Pi "
-            "pour fonctionner.")
+        try:
+            destination.mkdir(parents=True)
+            target = destination / source.name
+            shutil.copy2(source, target)
+            target.chmod(target.stat().st_mode | 0o111)
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+            metadata = {
+                "id": app_id, "name": name, "kind": "appimage",
+                "filename": source.name, "sha256": digest,
+                "installed_at": int(time.time()),
+                "architecture": self.system_architecture(),
+                "update_url": ""
+            }
+            (destination / "application.json").write_text(
+                json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+            command = f'"{target}"'
+            selected_icon = self.choose_application_icon(name, source.parent, destination)
+            self.create_file_shortcut(name, destination, app_id, command, icon=selected_icon)
+            self.install_status.config(text="AppImage ajouté : " + name, fg="#16833b")
+            messagebox.showinfo(
+                "Raspberry Store",
+                "L'AppImage est installé et son empreinte SHA-256 est enregistrée.\n"
+                "L'architecture ELF a été contrôlée, mais le fonctionnement réel "
+                "dépend aussi des bibliothèques et du système.")
+        except Exception:
+            shutil.rmtree(destination, ignore_errors=True)
+            (DESKTOP / f"Raspberry-Store-{app_id}.desktop").unlink(missing_ok=True)
+            raise
 
     def install_flatpak(self, source, name):
         if not shutil.which("flatpak"):
@@ -1081,6 +1112,9 @@ Categories=Utility;
             metadata = dict(github_info or {})
             metadata["name"] = name
             metadata["id"] = app_id
+            metadata["kind"] = "webapp"
+            metadata["installed_at"] = int(time.time())
+            metadata["sha256"] = hashlib.sha256(Path(source).read_bytes()).hexdigest()
             if description:
                 metadata["description"] = description
             if category:
@@ -3180,7 +3214,25 @@ Categories=Utility;
         summary = f"{len(self.update_entries)} mise(s) à jour disponible(s)."
         if errors:
             summary += " Vérifications incomplètes : " + " ; ".join(errors[:3])
-        summary += " Les fichiers AppImage/Python/archives sans source déclarée ne peuvent pas être suivis automatiquement."
+        # Les applications locales sans flux de mise à jour restent suivies par empreinte.
+        for folder in APPS.iterdir():
+            metadata_file = folder / "application.json"
+            if not folder.is_dir() or not metadata_file.is_file():
+                continue
+            try:
+                metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+                kind = metadata.get("kind")
+                if kind not in ("appimage", "webapp"):
+                    continue
+                filename = metadata.get("filename")
+                target = folder / filename if filename else None
+                if target and target.is_file() and metadata.get("sha256"):
+                    current_hash = hashlib.sha256(target.read_bytes()).hexdigest()
+                    if current_hash != metadata["sha256"]:
+                        errors.append("Intégrité locale à vérifier : " + metadata.get("name", folder.name))
+            except Exception:
+                errors.append("Métadonnées illisibles : " + folder.name)
+        summary += " Les applications sans URL de mise à jour vérifiable sont contrôlées par empreinte locale, pas par comparaison avec une nouvelle version distante."
         self.update_status.config(text=summary)
 
     def update_selected(self):
