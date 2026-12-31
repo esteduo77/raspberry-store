@@ -334,6 +334,8 @@ class RaspberryStore:
             if builder:
                 builder()
                 self._pages_built.add(key)
+                if key == "updates":
+                    self.root.after(200, self.check_github_updates_on_start)
         for frame in pages.values():
             frame[0].place_forget()
         frame, title = pages[key]
@@ -422,9 +424,10 @@ class RaspberryStore:
                 summary = ", ".join(item["package"] for item in updates[:5])
                 if len(updates) > 5:
                     summary += f" et {len(updates) - 5} autre(s)"
-                self.update_status.config(
-                    text=f"{len(updates)} mise(s) à jour disponible(s) pour les applications suivies : {summary}",
-                    fg="#e58a00")
+                if hasattr(self, "update_status"):
+                    self.update_status.config(
+                        text=f"{len(updates)} mise(s) à jour disponible(s) pour les applications suivies : {summary}",
+                        fg="#e58a00")
                 if shutil.which("notify-send"):
                     try:
                         subprocess.Popen([
