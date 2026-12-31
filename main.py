@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -305,6 +305,7 @@ class RaspberryStore:
         # Recherche GitHub automatique au démarrage, sans bloquer la fenêtre.
         self.root.after(1200, self.check_github_updates_on_start)
         self.root.after(1800, self.check_store_self_update)
+        self.root.after(2600, self.check_tracked_updates_notification)
 
 
     def show_page(self, key):
@@ -394,6 +395,33 @@ class RaspberryStore:
                 # Une panne réseau ou une limite GitHub ne doit pas empêcher le Store de s'ouvrir.
                 return
 
+        threading.Thread(target=worker, daemon=True).start()
+
+    def check_tracked_updates_notification(self):
+        """Signale discrètement les mises à jour des paquets installés via le Store."""
+        def worker():
+            updates = tracked_apt_updates()
+            if not updates:
+                return
+            def notify():
+                summary = ", ".join(item["package"] for item in updates[:5])
+                if len(updates) > 5:
+                    summary += f" et {len(updates) - 5} autre(s)"
+                self.update_status.config(
+                    text=f"{len(updates)} mise(s) à jour disponible(s) pour les applications suivies : {summary}",
+                    fg="#e58a00")
+                if shutil.which("notify-send"):
+                    try:
+                        subprocess.Popen([
+                            "notify-send", "Raspberry Store",
+                            f"{len(updates)} mise(s) à jour disponible(s) pour tes applications installées."
+                        ])
+                    except Exception:
+                        pass
+            try:
+                self.root.after(0, notify)
+            except tk.TclError:
+                pass
         threading.Thread(target=worker, daemon=True).start()
 
     def check_github_updates_on_start(self):
