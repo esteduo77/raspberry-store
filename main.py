@@ -1731,7 +1731,26 @@ Categories=Utility;
         self.recommended_images = []
         self.recommended_card_entries = []
         self.recommended_card_widgets = []
-        for index, (app_name, description, kind, target, logo) in enumerate(self.recommended_apps):
+        self._recommended_build_index = 0
+        self._recommended_logo_queue = queue.Queue()
+        self._recommended_logo_worker_running = False
+        self.recommended_count.config(text=f"Préparation de {len(self.recommended_apps)} applications…")
+        # Construire les cartes par petits lots laisse Tkinter afficher la fenêtre immédiatement.
+        self.root.after(40, self.build_recommended_cards_batch)
+
+        tk.Label(
+            p, text="Les logiciels installés sont ajoutés au bureau de cet utilisateur. "
+                    "Home Assistant doit déjà fonctionner sur ton réseau.",
+            bg="#f5f6f8", fg="#777777", font=("Arial", 8),
+            wraplength=560, justify="center").pack(pady=(2, 7))
+        self.filter_recommended_apps()
+
+    def build_recommended_cards_batch(self):
+        """Construit progressivement le catalogue pour ne pas figer la fenêtre."""
+        start = self._recommended_build_index
+        stop = min(start + 24, len(self.recommended_apps))
+        for index in range(start, stop):
+            app_name, description, kind, target, logo = self.recommended_apps[index]
             category = self.recommended_category_for(app_name, kind)
             card = tk.Frame(
                 self.recommended_cards, bg="white",
@@ -1744,41 +1763,44 @@ Categories=Utility;
                 logo_box, text=app_name[:1].upper(), bg="#f1f2f5",
                 fg="#e52535", font=("Arial", 20, "bold"))
             logo_label.pack(expand=True, fill="both")
-            self.load_recommended_logo(logo, logo_label, app_name[:1].upper(), app_name, target, kind)
+            self.load_recommended_logo(
+                logo, logo_label, app_name[:1].upper(), app_name, target, kind)
 
-            title_label = tk.Label(
+            tk.Label(
                 card, text=app_name, bg="white", fg="#202124",
-                font=("Arial", 10, "bold"), anchor="w")
-            title_label.grid(row=0, column=1, sticky="ew", padx=(0, 8), pady=(10, 1))
-            category_label = tk.Label(
+                font=("Arial", 10, "bold"), anchor="w"
+            ).grid(row=0, column=1, sticky="ew", padx=(0, 8), pady=(10, 1))
+            tk.Label(
                 card, text=category, bg="white", fg="#e52535",
-                font=("Arial", 8, "bold"), anchor="w")
-            category_label.grid(row=1, column=1, sticky="ew", padx=(0, 8))
-            description_label = tk.Label(
+                font=("Arial", 8, "bold"), anchor="w"
+            ).grid(row=1, column=1, sticky="ew", padx=(0, 8))
+            tk.Label(
                 card, text=description, bg="white", fg="#666666",
                 font=("Arial", 8), anchor="w", justify="left",
-                wraplength=230)
-            description_label.grid(row=2, column=0, columnspan=3,
-                                   sticky="ew", padx=11, pady=(0, 8))
+                wraplength=230
+            ).grid(row=2, column=0, columnspan=3,
+                   sticky="ew", padx=11, pady=(0, 8))
             action = "Ouvrir" if kind in ("web", "local") else "Installer"
-            action_button = tk.Button(
+            tk.Button(
                 card, text=action, command=partial(self.install_recommended, index),
                 bg="#e52535", fg="white", activebackground="#c91d2b",
                 activeforeground="white", font=("Arial", 9, "bold"),
-                relief="flat", padx=10, pady=5)
-            action_button.grid(row=3, column=0, columnspan=3,
-                               sticky="ew", padx=10, pady=(0, 10))
+                relief="flat", padx=10, pady=5
+            ).grid(row=3, column=0, columnspan=3,
+                   sticky="ew", padx=10, pady=(0, 10))
             searchable = (app_name + " " + description + " " + kind + " " +
                           target + " " + category).casefold()
             self.recommended_card_entries.append((card, searchable, category))
             self.recommended_card_widgets.append(card)
 
-        tk.Label(
-            p, text="Les logiciels installés sont ajoutés au bureau de cet utilisateur. "
-                    "Home Assistant doit déjà fonctionner sur ton réseau.",
-            bg="#f5f6f8", fg="#777777", font=("Arial", 8),
-            wraplength=560, justify="center").pack(pady=(2, 7))
+        self._recommended_build_index = stop
+        self.recommended_count.config(
+            text=f"Chargement des cartes : {stop}/{len(self.recommended_apps)}")
         self.filter_recommended_apps()
+        if stop < len(self.recommended_apps):
+            self.root.after(10, self.build_recommended_cards_batch)
+        else:
+            self.recommended_count.config(text=f"{len(self.recommended_apps)} applications")
 
     def filter_recommended_apps(self, *_):
         query = self.recommended_search.get().strip().casefold()
@@ -1835,25 +1857,35 @@ Categories=Utility;
         return urls
 
     def find_local_recommended_icon(self, slug, app_name, target=None):
-        # Réutilise les icônes réellement installées par Raspberry Pi OS.
-        roots = (
-            Path("/usr/share/icons"), Path("/usr/local/share/icons"),
-            Path("/usr/share/pixmaps"), Path.home() / ".local/share/icons",
-        )
-        keys = {str(slug).casefold(), re.sub(r"[^a-z0-9]+", "-", app_name.casefold()).strip("-")}
+        # Indexe les icônes système une seule fois, en arrière-plan, au lieu de
+        # reparcourir tout /usr/share/icons pour chacune des 500 applications.
+        if not hasattr(self, "_local_recommended_icon_index"):
+            roots = (
+                Path("/usr/share/icons"), Path("/usr/local/share/icons"),
+                Path("/usr/share/pixmaps"), Path.home() / ".local/share/icons",
+            )
+            index = {}
+            for root in roots:
+                if not root.exists():
+                    continue
+                try:
+                    for path in root.rglob("*.png"):
+                        try:
+                            if path.is_file() and path.stat().st_size > 100:
+                                index.setdefault(path.stem.casefold(), path)
+                        except OSError:
+                            continue
+                except OSError:
+                    continue
+            self._local_recommended_icon_index = index
+        keys = [str(slug).casefold(),
+                re.sub(r"[^a-z0-9]+", "-", app_name.casefold()).strip("-")]
         if target and not str(target).startswith(("http://", "https://")):
-            keys.add(Path(str(target)).name.casefold())
-        for root in roots:
-            if not root.exists():
-                continue
-            try:
-                for path in root.rglob("*"):
-                    if path.is_file() and path.suffix.lower() in (".png", ".svg", ".xpm"):
-                        stem = path.stem.casefold()
-                        if stem in keys and path.suffix.lower() == ".png" and path.stat().st_size > 100:
-                            return path
-            except OSError:
-                continue
+            keys.append(Path(str(target)).name.casefold())
+        for key in keys:
+            match = self._local_recommended_icon_index.get(key)
+            if match:
+                return match
         return None
 
     def ensure_recommended_logo(self, slug, app_name=None, target=None, kind=None):
@@ -1888,13 +1920,35 @@ Categories=Utility;
         if cache.is_file() and cache.stat().st_size > 100:
             self.show_recommended_logo(cache, label, fallback)
             return
+        # Un seul worker traite les icônes : évite de lancer des centaines de threads.
+        self._recommended_logo_queue.put((slug, label, fallback, app_name, target, kind))
+        if not self._recommended_logo_worker_running:
+            self._recommended_logo_worker_running = True
+            threading.Thread(target=self._recommended_logo_worker, daemon=True).start()
 
-        def download():
-            cache_path = self.ensure_recommended_logo(slug, app_name, target, kind)
-            if cache_path:
-                self.root.after(0, lambda: self.show_recommended_logo(cache_path, label, fallback))
-
-        threading.Thread(target=download, daemon=True).start()
+    def _recommended_logo_worker(self):
+        while True:
+            try:
+                job = self._recommended_logo_queue.get(timeout=1)
+            except queue.Empty:
+                self._recommended_logo_worker_running = False
+                # Si une carte a été ajoutée entre-temps, relancer le worker.
+                if not self._recommended_logo_queue.empty():
+                    self._recommended_logo_worker_running = True
+                    continue
+                return
+            slug, label, fallback, app_name, target, kind = job
+            try:
+                cache_path = self.ensure_recommended_logo(slug, app_name, target, kind)
+                if cache_path:
+                    try:
+                        self.root.after(
+                            0, lambda path=cache_path, widget=label, text=fallback:
+                            self.show_recommended_logo(path, widget, text))
+                    except tk.TclError:
+                        return
+            finally:
+                self._recommended_logo_queue.task_done()
 
     def show_recommended_logo(self, path, label, fallback):
         try:
