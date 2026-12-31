@@ -1234,7 +1234,7 @@ Categories=Utility;
         self.recommended_category = tk.StringVar(value="Toutes")
         category_picker = ttk.Combobox(
             filter_row, textvariable=self.recommended_category, state="readonly",
-            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Éducation", "Google", "Création & code", "Multimédia",
+            values=("Toutes", "TV & streaming", "Jeux", "Communication", "Éducation", "IA & assistants", "Google", "Création & code", "Multimédia",
                     "Productivité", "Outils système", "Internet & services"),
             width=22)
         category_picker.pack(side="left")
