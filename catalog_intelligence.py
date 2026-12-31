@@ -126,3 +126,24 @@ def read_icon_audit():
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
+
+OPERATIONS_FILE = STATE_DIR / "operations.jsonl"
+
+
+def record_operation(name, action, status, detail=""):
+    """Journal local des opérations du Store sans conserver de données personnelles."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "timestamp": int(time.time()), "name": str(name),
+        "action": str(action), "status": str(status), "detail": str(detail)[:500]
+    }
+    with OPERATIONS_FILE.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\\n")
+
+
+def read_operations(limit=100):
+    try:
+        lines = OPERATIONS_FILE.read_text(encoding="utf-8").splitlines()[-limit:]
+        return [json.loads(line) for line in lines if line.strip()]
+    except Exception:
+        return []
