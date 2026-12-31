@@ -304,10 +304,9 @@ class RaspberryStore:
         # La mise à jour des anciens lanceurs est différée après l'affichage.
         self.root.after(1500, lambda: threading.Thread(
             target=self.refresh_existing_web_launchers, daemon=True).start())
-        # Les contrôles réseau restent différés et ne bloquent pas l'ouverture.
-        self.root.after(2500, self.check_github_updates_on_start)
-        self.root.after(3500, self.check_store_self_update)
-        self.root.after(5000, self.check_tracked_updates_notification)
+        # Aucun contrôle réseau, téléchargement de paquet ou recherche de mise à jour
+        # n'est lancé au démarrage. Les paquets sont récupérés uniquement après un clic
+        # explicite sur Installer. Les mises à jour restent accessibles dans leur onglet.
 
 
     def show_page(self, key):
