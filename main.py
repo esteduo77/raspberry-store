@@ -298,15 +298,24 @@ class RaspberryStore:
         # Cela évite de scanner les applications et les icônes avant l'affichage de la fenêtre.
         self._pages_built = set()
         self._recommended_icon_requests = set()
-        self.build_recommended_tab()
-        self._pages_built.add("recommended")
+        # Afficher d'abord la fenêtre vide et légère. La construction du catalogue
+        # commence après le premier rendu Tkinter, pas pendant __init__.
         self.show_page("recommended")
+        self.root.after(120, self.finish_startup)
         # Aucun travail secondaire n'est lancé automatiquement au démarrage.
         # Les lanceurs existants sont rafraîchis uniquement si nécessaire depuis leur onglet.
         # Aucun contrôle réseau, téléchargement de paquet ou recherche de mise à jour
         # n'est lancé au démarrage. Les paquets sont récupérés uniquement après un clic
         # explicite sur Installer. Les mises à jour restent accessibles dans leur onglet.
 
+
+    def finish_startup(self):
+        """Construit la page principale après que la fenêtre a eu le temps de s'afficher."""
+        if "recommended" in self._pages_built:
+            return
+        self.build_recommended_tab()
+        self._pages_built.add("recommended")
+        self.show_page("recommended")
 
     def show_page(self, key):
         pages = {
@@ -2003,9 +2012,9 @@ Categories=Utility;
             self.build_recommended_cards_batch()
 
     def build_recommended_cards_batch(self):
-        """Construit seulement 24 cartes par demande, au lieu de créer tout le catalogue."""
+        """Construit seulement 8 cartes par demande, au lieu de créer tout le catalogue."""
         start = self._recommended_build_index
-        stop = min(start + 24, len(self.recommended_apps))
+        stop = min(start + 8, len(self.recommended_apps))
         for index in range(start, stop):
             app_name, description, kind, target, logo = self.recommended_apps[index]
             category = self.recommended_category_for(app_name, kind)
@@ -2068,7 +2077,7 @@ Categories=Utility;
         else:
             remaining = len(self.recommended_apps) - stop
             self.load_more_button.config(
-                text=f"Charger 24 de plus ({remaining} restantes)", state="normal")
+                text=f"Charger 8 de plus ({remaining} restantes)", state="normal")
 
     def filter_recommended_apps(self, *_):
         query = self.recommended_search.get().strip().casefold()
