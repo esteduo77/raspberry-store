@@ -18,6 +18,7 @@ import tempfile
 import threading
 import tarfile
 import urllib.request
+import urllib.parse
 import urllib.error
 import webbrowser
 
@@ -1743,7 +1744,7 @@ Categories=Utility;
                 logo_box, text=app_name[:1].upper(), bg="#f1f2f5",
                 fg="#e52535", font=("Arial", 20, "bold"))
             logo_label.pack(expand=True, fill="both")
-            self.load_recommended_logo(logo, logo_label, app_name[:1].upper())
+            self.load_recommended_logo(logo, logo_label, app_name[:1].upper(), app_name, target, kind)
 
             title_label = tk.Label(
                 card, text=app_name, bg="white", fg="#202124",
@@ -1804,108 +1805,73 @@ Categories=Utility;
         elif hasattr(self, "recommended_empty_label"):
             self.recommended_empty_label.grid_forget()
 
-    def recommended_logo_urls(self, slug):
-        # Plusieurs noms sont essayés pour couvrir les variantes du catalogue d'icônes.
+    def recommended_logo_urls(self, slug, target=None):
+        # Priorité aux icônes de marque du catalogue, puis favicon du site officiel.
         aliases = {
             "raspberry-pi": ["raspberry-pi"],
             "mini-ia": ["ollama"],
             "open-roberta": ["open-roberta"],
             "pybricks-ev3": ["pybricks"],
             "pihole": ["pi-hole", "pihole"],
-            "inkscape": ["inkscape"],
-            "kodi": ["kodi"],
-            "kicad": ["kicad"],
-            "scratch": ["scratch"],
-            "nextcloud": ["nextcloud"],
-            "home-assistant": ["home-assistant"],
-            "turbowarp": ["turbowarp"],
-            "godot": ["godot", "godot-engine"],
-            "ollama": ["ollama"],
-            "youtube": ["youtube"],
-            "molotov": ["molotov"],
-            "france-tv": ["france-tv"],
-            "tf1-plus": ["tf1"],
-            "m6-plus": ["m6"],
-            "arte": ["arte"],
-            "pluto-tv": ["pluto-tv"],
-            "gmail": ["gmail"],
-            "google-drive": ["google-drive"],
-            "google-docs": ["google-docs"],
-            "google-sheets": ["google-sheets"],
-            "google-slides": ["google-slides"],
-            "google-calendar": ["google-calendar"],
-            "google-meet": ["google-meet"],
-            "google-keep": ["google-keep"],
-            "google-photos": ["google-photos"],
-            "whatsapp": ["whatsapp"],
-            "notability": ["notability"],
-            "minecraft": ["minecraft"],
-            "vlc": ["vlc"],
-            "libreoffice": ["libreoffice"],
-            "thonny": ["thonny"],
-            "audacity": ["audacity"],
-            "filezilla": ["filezilla"],
-            "gimp": ["gimp"],
-            "gparted": ["gparted"],
-            "keepassxc": ["keepassxc"],
-            "remmina": ["remmina"],
-            "htop": ["htop"],
-            "geany": ["geany"],
-            "synaptic": ["synaptic"],
-            "evince": ["evince"],
-            "file-roller": ["file-roller"],
-            "meld": ["meld"],
-            "mousepad": ["mousepad"],
-            "galculator": ["galculator"],
-            "shotwell": ["shotwell"],
-            "transmission": ["transmission"],
-            "syncthing": ["syncthing"],
-            "stellarium": ["stellarium"],
-            "cheese": ["cheese"],
-            "baobab": ["baobab"],
-            "gnome-disks": ["gnome-disks"],
-            "openstreetmap": ["openstreetmap"],
-            "wikipedia": ["wikipedia"],
-            "supertuxkart": ["supertuxkart"],
-            "supertux": ["supertux"],
-            "0ad": ["0ad"],
-            "wesnoth": ["wesnoth"],
-            "openttd": ["openttd"],
-            "hedgewars": ["hedgewars"],
-            "neverball": ["neverball"],
-            "2048": ["2048"],
+            "tf1-plus": ["tf1"], "m6-plus": ["m6"],
+            "france-tv": ["france-tv"], "pluto-tv": ["pluto-tv"],
+            "google-drive": ["google-drive"], "google-docs": ["google-docs"],
+            "google-sheets": ["google-sheets"], "google-slides": ["google-slides"],
+            "google-calendar": ["google-calendar"], "google-meet": ["google-meet"],
+            "google-keep": ["google-keep"], "google-photos": ["google-photos"],
         }
         names = aliases.get(slug, [slug])
         urls = [
             "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + name + ".png"
             for name in names
         ]
-        domains = {
-            "molotov": "molotov.tv", "france-tv": "france.tv",
-            "tf1-plus": "tf1.fr", "m6-plus": "m6.fr", "arte": "arte.tv",
-            "pluto-tv": "pluto.tv",
-            "youtube": "youtube.com", "gmail": "mail.google.com",
-            "google-drive": "drive.google.com", "google-docs": "docs.google.com",
-            "google-sheets": "sheets.google.com", "google-slides": "slides.google.com",
-            "google-calendar": "calendar.google.com", "google-meet": "meet.google.com",
-            "google-keep": "keep.google.com", "google-photos": "photos.google.com",
-            "ollama": "ollama.com", "minecraft": "minecraft.net",
-            "home-assistant": "home-assistant.io", "turbowarp": "turbowarp.org",
-        }
-        domain = domains.get(slug)
-        if domain:
-            urls.append("https://www.google.com/s2/favicons?domain=" + domain + "&sz=128")
+        if target and str(target).startswith(("https://", "http://")):
+            host = urllib.parse.urlparse(str(target)).hostname
+            if host:
+                urls.extend([
+                    "https://www.google.com/s2/favicons?domain=" + host + "&sz=128",
+                    "https://icon.horse/icon/" + host,
+                ])
         return urls
 
-    def ensure_recommended_logo(self, slug):
+    def find_local_recommended_icon(self, slug, app_name, target=None):
+        # Réutilise les icônes réellement installées par Raspberry Pi OS.
+        roots = (
+            Path("/usr/share/icons"), Path("/usr/local/share/icons"),
+            Path("/usr/share/pixmaps"), Path.home() / ".local/share/icons",
+        )
+        keys = {str(slug).casefold(), re.sub(r"[^a-z0-9]+", "-", app_name.casefold()).strip("-")}
+        if target and not str(target).startswith(("http://", "https://")):
+            keys.add(Path(str(target)).name.casefold())
+        for root in roots:
+            if not root.exists():
+                continue
+            try:
+                for path in root.rglob("*"):
+                    if path.is_file() and path.suffix.lower() in (".png", ".svg", ".xpm"):
+                        stem = path.stem.casefold()
+                        if stem in keys and path.suffix.lower() == ".png" and path.stat().st_size > 100:
+                            return path
+            except OSError:
+                continue
+        return None
+
+    def ensure_recommended_logo(self, slug, app_name=None, target=None, kind=None):
         if not slug:
             return None
         cache = ICONS / ("recommended-" + slug + ".png")
         if cache.is_file() and cache.stat().st_size > 100:
             return cache
-        for url in self.recommended_logo_urls(slug):
+        local_icon = self.find_local_recommended_icon(slug, app_name or slug, target)
+        if local_icon:
             try:
-                request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+                shutil.copy2(local_icon, cache)
+                return cache
+            except OSError:
+                pass
+        for url in self.recommended_logo_urls(slug, target):
+            try:
+                request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store/1.0"})
                 with urllib.request.urlopen(request, timeout=8) as response:
                     data = response.read(2 * 1024 * 1024 + 1)
                 if 100 < len(data) <= 2 * 1024 * 1024:
@@ -1915,7 +1881,7 @@ Categories=Utility;
                 continue
         return None
 
-    def load_recommended_logo(self, slug, label, fallback):
+    def load_recommended_logo(self, slug, label, fallback, app_name=None, target=None, kind=None):
         if not slug:
             return
         cache = ICONS / ("recommended-" + slug + ".png")
@@ -1924,7 +1890,7 @@ Categories=Utility;
             return
 
         def download():
-            cache_path = self.ensure_recommended_logo(slug)
+            cache_path = self.ensure_recommended_logo(slug, app_name, target, kind)
             if cache_path:
                 self.root.after(0, lambda: self.show_recommended_logo(cache_path, label, fallback))
 
