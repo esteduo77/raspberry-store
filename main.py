@@ -29,11 +29,12 @@ from catalog_intelligence import audit_app, installed_version, record_install, r
 BASE = Path.home() / "Motamii-Installer"
 APPS = BASE / "applications"
 ICONS = BASE / "icones"
+BACKUPS = BASE / "sauvegardes"
 DESKTOP = Path.home() / "Desktop"
 if not DESKTOP.exists():
     DESKTOP = Path.home() / "Bureau"
 
-for folder in (BASE, APPS, ICONS, DESKTOP):
+for folder in (BASE, APPS, ICONS, BACKUPS, DESKTOP):
     folder.mkdir(parents=True, exist_ok=True)
 
 
@@ -3352,10 +3353,35 @@ Categories=Utility;
                         new_content, count=1, flags=re.M)
                     new_shortcut.write_text(new_content, encoding="utf-8")
                     new_shortcut.chmod(0o755)
-            shutil.rmtree(old_folder, ignore_errors=True)
+            # Conserver une copie complète de l'ancienne version avant de la retirer.
+            # En cas d'échec de sauvegarde, l'ancienne installation reste intacte.
+            backup_root = BACKUPS / old_id
+            backup_root.mkdir(parents=True, exist_ok=True)
+            backup_folder = backup_root / (time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6])
+            shutil.copytree(old_folder, backup_folder)
+            (backup_folder / "BACKUP_INFO.json").write_text(
+                json.dumps({
+                    "name": name,
+                    "application_id": old_id,
+                    "saved_at": int(time.time()),
+                    "reason": "before_github_update",
+                    "source_folder": str(old_folder)
+                }, ensure_ascii=False, indent=2),
+                encoding="utf-8")
+            # Garder les trois sauvegardes les plus récentes pour cette application.
+            backups = sorted(
+                (p for p in backup_root.iterdir() if p.is_dir()),
+                key=lambda p: p.stat().st_mtime, reverse=True)
+            for obsolete in backups[3:]:
+                shutil.rmtree(obsolete, ignore_errors=True)
+
+            shutil.rmtree(old_folder)
             if old_shortcut.exists():
                 old_shortcut.unlink()
-            messagebox.showinfo("Raspberry Store", name + " a été mise à jour !")
+            messagebox.showinfo(
+                "Mise à jour réussie",
+                name + " a été mise à jour. Une sauvegarde de la version précédente "
+                "est conservée dans :\\n" + str(backup_folder))
             self.check_updates()
             self.refresh_icons()
         except Exception as error:
