@@ -67,12 +67,12 @@ def read_history():
         return []
 
 
-def record_install(name, kind, target, previous_version="", installed_version=""):
+def record_install(name, kind, target, previous_version="", installed_version="", action="install"):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     entries = read_history()
     entries.append({
         "timestamp": int(time.time()), "name": name, "kind": kind, "target": target,
-        "action": "install", "previous_version": previous_version,
+        "action": action, "previous_version": previous_version,
         "installed_version": installed_version
     })
     HISTORY_FILE.write_text(json.dumps(entries[-500:], ensure_ascii=False, indent=2), encoding="utf-8")
@@ -89,7 +89,7 @@ def uninstall_apt(package):
     result = subprocess.run(["pkexec", "apt", "remove", "-y", package], check=False, timeout=900)
     if result.returncode != 0:
         raise RuntimeError("Désinstallation annulée ou échouée.")
-    record_install(package, "apt", package, action="uninstall") if False else None
+    record_install(package, "apt", package, action="uninstall")
     return True
 
 
