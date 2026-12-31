@@ -301,9 +301,8 @@ class RaspberryStore:
         self.build_recommended_tab()
         self._pages_built.add("recommended")
         self.show_page("recommended")
-        # La mise à jour des anciens lanceurs est différée après l'affichage.
-        self.root.after(1500, lambda: threading.Thread(
-            target=self.refresh_existing_web_launchers, daemon=True).start())
+        # Aucun travail secondaire n'est lancé automatiquement au démarrage.
+        # Les lanceurs existants sont rafraîchis uniquement si nécessaire depuis leur onglet.
         # Aucun contrôle réseau, téléchargement de paquet ou recherche de mise à jour
         # n'est lancé au démarrage. Les paquets sont récupérés uniquement après un clic
         # explicite sur Installer. Les mises à jour restent accessibles dans leur onglet.
@@ -1790,6 +1789,11 @@ Categories=Utility;
         tk.Button(batch_row, text="Journal des opérations",
                   command=self.show_operation_log, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left")
+        self.load_more_button = tk.Button(
+            batch_row, text="Charger la suite",
+            command=self.load_more_recommended_cards,
+            font=("Arial", 9), padx=10, pady=7)
+        self.load_more_button.pack(side="right")
 
         container = tk.Frame(p, bg="#f5f6f8")
         container.pack(fill="both", expand=True, padx=10, pady=(0, 5))
@@ -1993,10 +1997,15 @@ Categories=Utility;
             area.insert("1.0", "\\n".join(lines))
         area.config(state="disabled")
 
+    def load_more_recommended_cards(self):
+        """Ajoute un petit lot de cartes uniquement à la demande."""
+        if self._recommended_build_index < len(self.recommended_apps):
+            self.build_recommended_cards_batch()
+
     def build_recommended_cards_batch(self):
-        """Construit progressivement le catalogue pour ne pas figer la fenêtre."""
+        """Construit seulement 24 cartes par demande, au lieu de créer tout le catalogue."""
         start = self._recommended_build_index
-        stop = min(start + 12, len(self.recommended_apps))
+        stop = min(start + 24, len(self.recommended_apps))
         for index in range(start, stop):
             app_name, description, kind, target, logo = self.recommended_apps[index]
             category = self.recommended_category_for(app_name, kind)
@@ -2052,12 +2061,14 @@ Categories=Utility;
 
         self._recommended_build_index = stop
         self.recommended_count.config(
-            text=f"Chargement des cartes : {stop}/{len(self.recommended_apps)}")
+            text=f"{stop}/{len(self.recommended_apps)} applications chargées")
         self.filter_recommended_apps()
-        if stop < len(self.recommended_apps):
-            self.root.after(25, self.build_recommended_cards_batch)
+        if stop >= len(self.recommended_apps):
+            self.load_more_button.config(text="Catalogue complet", state="disabled")
         else:
-            self.recommended_count.config(text=f"{len(self.recommended_apps)} applications")
+            remaining = len(self.recommended_apps) - stop
+            self.load_more_button.config(
+                text=f"Charger 24 de plus ({remaining} restantes)", state="normal")
 
     def filter_recommended_apps(self, *_):
         query = self.recommended_search.get().strip().casefold()
