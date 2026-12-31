@@ -188,6 +188,23 @@ if __name__ == "__main__":
     root.mainloop()
 '''
 
+def directory_sha256(folder, excluded=("application.json", "lancer.py")):
+    """Empreinte déterministe des fichiers d'une application locale."""
+    folder = Path(folder)
+    digest = hashlib.sha256()
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+        relative = path.relative_to(folder).as_posix()
+        if relative in excluded:
+            continue
+        digest.update(relative.encode("utf-8"))
+        digest.update(b"\\0")
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        digest.update(b"\\0")
+    return digest.hexdigest()
+
+
 def desktop_shortcut(name, app_folder, app_id, icon="applications-internet"):
     shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
     content = f'''[Desktop Entry]
@@ -1110,6 +1127,7 @@ Categories=Utility;
 
             (destination / "lancer.py").write_text(launcher_code(), encoding="utf-8")
             metadata = dict(github_info or {})
+            metadata["installed_tree_sha256"] = directory_sha256(destination)
             metadata["name"] = name
             metadata["id"] = app_id
             metadata["kind"] = "webapp"
@@ -3223,17 +3241,20 @@ Categories=Utility;
             try:
                 metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
                 kind = metadata.get("kind")
-                if kind not in ("appimage", "webapp"):
-                    continue
-                filename = metadata.get("filename")
-                target = folder / filename if filename else None
-                if target and target.is_file() and metadata.get("sha256"):
-                    current_hash = hashlib.sha256(target.read_bytes()).hexdigest()
-                    if current_hash != metadata["sha256"]:
-                        errors.append("Intégrité locale à vérifier : " + metadata.get("name", folder.name))
+                if kind == "appimage":
+                    filename = metadata.get("filename")
+                    target = folder / filename if filename else None
+                    if target and target.is_file() and metadata.get("sha256"):
+                        current_hash = hashlib.sha256(target.read_bytes()).hexdigest()
+                        if current_hash != metadata["sha256"]:
+                            errors.append("Intégrité locale à vérifier : " + metadata.get("name", folder.name))
+                elif kind == "webapp" and metadata.get("installed_tree_sha256"):
+                    current_hash = directory_sha256(folder)
+                    if current_hash != metadata["installed_tree_sha256"]:
+                        errors.append("Fichiers modifiés depuis l'installation : " + metadata.get("name", folder.name))
             except Exception:
                 errors.append("Métadonnées illisibles : " + folder.name)
-        summary += " Les applications sans URL de mise à jour vérifiable sont contrôlées par empreinte locale, pas par comparaison avec une nouvelle version distante."
+        summary += " Les applications locales ZIP et AppImage sont contrôlées par empreinte ; cela détecte les modifications locales, sans authentifier la provenance du téléchargement ni prouver qu'une nouvelle version existe."
         self.update_status.config(text=summary)
 
     def update_selected(self):
