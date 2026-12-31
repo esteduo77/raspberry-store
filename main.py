@@ -2082,7 +2082,10 @@ Categories=Utility;
         else:
             remaining = len(self.recommended_apps) - stop
             self.load_more_button.config(
-                text=f"Charger 8 de plus ({remaining} restantes)", state="normal")
+                text=f"Chargement automatique… ({remaining} restantes)", state="disabled")
+            # Laisse Tkinter actualiser l'écran entre les lots pour garder
+            # la fenêtre réactive pendant le chargement progressif du catalogue.
+            self.root.after(70, self.build_recommended_cards_batch)
 
     def load_visible_recommended_logos(self):
         """Télécharge les logos visibles uniquement sur demande explicite."""
