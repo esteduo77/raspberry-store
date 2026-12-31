@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Diagnostic local, historique et opérations de maintenance de Raspberry Store."""
+from __future__ import annotations
+
+import json
+import platform
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+STATE_DIR = Path.home() / ".local" / "share" / "raspberry-store"
+HISTORY_FILE = STATE_DIR / "history.json"
+ICON_AUDIT_FILE = STATE_DIR / "icon-audit.json"
+
+
+def _run(args, timeout=20):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as exc:
+        return 127, "", str(exc)
+
+
+def system_architecture():
+    code, out, _ = _run(["dpkg", "--print-architecture"])
+    return out if code == 0 and out else platform.machine()
+
+
+def audit_app(name, kind, target):
+    arch = system_architecture()
+    if kind == "apt":
+        if not shutil.which("apt-cache"):
+            return {"status": "unknown", "label": "Non vérifiée", "detail": "apt-cache indisponible", "arch": arch}
+        code, out, err = _run(["apt-cache", "policy", target])
+        candidate = ""
+        for line in out.splitlines():
+            if "Candidate:" in line:
+                candidate = line.split("Candidate:", 1)[1].strip()
+                break
+        if not candidate or candidate == "(none)":
+            return {"status": "incompatible", "label": "Incompatible", "detail": f"Paquet {target} absent des dépôts configurés", "arch": arch}
+        code2, show, _ = _run(["apt-cache", "show", target])
+        package_arch = ""
+        for line in show.splitlines():
+            if line.startswith("Architecture:"):
+                package_arch = line.split(":", 1)[1].strip()
+                break
+        if package_arch and package_arch not in (arch, "all"):
+            return {"status": "incompatible", "label": "Incompatible", "detail": f"Paquet prévu pour {package_arch}, système {arch}", "arch": arch, "version": candidate}
+        return {"status": "repo", "label": "Disponible pour cette architecture", "detail": f"APT propose {candidate}; fonctionnement non testé sur le Pi", "arch": arch, "version": candidate}
+    if kind == "flatpak":
+        code, out, err = _run(["flatpak", "remote-ls", "--app", "--columns=application", "flathub"], timeout=35)
+        if code == 0 and target in out.splitlines():
+            return {"status": "repo", "label": "Disponible sur Flathub", "detail": "Architecture du runtime à confirmer au téléchargement; lancement non testé", "arch": arch}
+        return {"status": "unknown", "label": "Non vérifiée", "detail": "Disponibilité Flathub non confirmée localement", "arch": arch}
+    if kind in ("webapp", "google_webapp", "web"):
+        return {"status": "unknown", "label": "Web — non testée", "detail": "Dépend du navigateur, du site et de ses exigences DRM", "arch": arch}
+    return {"status": "unknown", "label": "Non vérifiée", "detail": "Installateur spécifique; test réel requis", "arch": arch}
+
+
+def read_history():
+    try:
+        data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def record_install(name, kind, target, previous_version="", installed_version=""):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    entries = read_history()
+    entries.append({
+        "timestamp": int(time.time()), "name": name, "kind": kind, "target": target,
+        "action": "install", "previous_version": previous_version,
+        "installed_version": installed_version
+    })
+    HISTORY_FILE.write_text(json.dumps(entries[-500:], ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def installed_version(package):
+    code, out, _ = _run(["dpkg-query", "-W", "-f=${Version}", package])
+    return out if code == 0 else ""
+
+
+def uninstall_apt(package):
+    if not shutil.which("pkexec"):
+        raise RuntimeError("pkexec est indisponible.")
+    result = subprocess.run(["pkexec", "apt", "remove", "-y", package], check=False, timeout=900)
+    if result.returncode != 0:
+        raise RuntimeError("Désinstallation annulée ou échouée.")
+    record_install(package, "apt", package, action="uninstall") if False else None
+    return True
+
+
+def rollback_apt(package, version):
+    if not version:
+        raise RuntimeError("Aucune version précédente n'est enregistrée pour ce paquet.")
+    if not shutil.which("pkexec"):
+        raise RuntimeError("pkexec est indisponible.")
+    result = subprocess.run(["pkexec", "apt", "install", "-y", f"{package}={version}"], check=False, timeout=900)
+    if result.returncode != 0:
+        raise RuntimeError("La restauration a échoué. La version précédente n'est peut-être plus disponible dans les dépôts.")
+    return True
+
+
+def check_icon_file(path):
+    p = Path(path)
+    return p.is_file() and p.stat().st_size > 100 and p.suffix.lower() in (".png", ".svg", ".xpm", ".ico")
+
+
+def record_icon_audit(app_key, source, verified):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        data = json.loads(ICON_AUDIT_FILE.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except Exception:
+        data = {}
+    data[app_key] = {"source": source, "verified": bool(verified), "checked_at": int(time.time())}
+    ICON_AUDIT_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
