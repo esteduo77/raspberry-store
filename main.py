@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -1735,6 +1735,16 @@ Categories=Utility;
             font=("Arial", 9))
         self.recommended_count.pack(side="right")
 
+        batch_row = tk.Frame(toolbar, bg="#f5f6f8")
+        batch_row.pack(fill="x", pady=(8, 0))
+        tk.Button(batch_row, text="Installer plusieurs applications",
+                  command=self.open_install_queue, bg="#e52535", fg="white",
+                  activebackground="#c91d2b", relief="flat",
+                  font=("Arial", 9, "bold"), padx=12, pady=7).pack(side="left", padx=(0, 6))
+        tk.Button(batch_row, text="Journal des opérations",
+                  command=self.show_operation_log, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left")
+
         container = tk.Frame(p, bg="#f5f6f8")
         container.pack(fill="both", expand=True, padx=10, pady=(0, 5))
         canvas = tk.Canvas(container, bg="#f5f6f8", highlightthickness=0)
@@ -1764,6 +1774,167 @@ Categories=Utility;
             bg="#f5f6f8", fg="#777777", font=("Arial", 8),
             wraplength=560, justify="center").pack(pady=(2, 7))
         self.filter_recommended_apps()
+
+    def show_recommended_details(self, index):
+        if index < 0 or index >= len(self.recommended_apps):
+            return
+        name, description, kind, target, logo = self.recommended_apps[index]
+        category = self.recommended_category_for(name, kind)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Détails — " + name)
+        dialog.geometry("520x440")
+        dialog.minsize(420, 340)
+        dialog.transient(self.root)
+        dialog.configure(bg="white")
+        tk.Label(dialog, text=name, bg="white", fg="#202124",
+                 font=("Arial", 17, "bold"), wraplength=470).pack(anchor="w", padx=20, pady=(18, 4))
+        tk.Label(dialog, text=category + "  •  " + kind.upper(),
+                 bg="white", fg="#e52535", font=("Arial", 9, "bold")).pack(anchor="w", padx=20)
+        tk.Label(dialog, text=description, bg="white", fg="#555555",
+                 font=("Arial", 10), wraplength=470, justify="left").pack(anchor="w", padx=20, pady=12)
+        if kind == "apt":
+            install_info = "Source : dépôts APT configurés sur ce Raspberry Pi\\nCommande : pkexec apt install -y " + str(target)
+            uninstall_info = "Retrait : pkexec apt remove -y " + str(target)
+        elif kind == "flatpak":
+            install_info = "Source : Flathub\\nIdentifiant : " + str(target) + "\\nInstallation dans le profil utilisateur Flatpak."
+            uninstall_info = "Retrait : flatpak uninstall --user " + str(target)
+        elif kind in ("webapp", "google_webapp"):
+            install_info = "Source Web officielle : " + str(target) + "\\nRaspberry Store crée un raccourci et un profil Chromium dédié."
+            uninstall_info = "Retrait : supprime les raccourcis Raspberry Store; les données de connexion sont conservées."
+        elif kind in ("web", "local"):
+            install_info = "Type : lien Web, aucun paquet Linux n'est installé.\\nAdresse : " + str(target or "à configurer")
+            uninstall_info = "Aucun paquet à désinstaller."
+        else:
+            install_info = "Installateur spécifique Raspberry Store : " + str(kind) + "\\nCible : " + str(target)
+            uninstall_info = "Consulte la fiche et le diagnostic avant toute opération; le retrait peut nécessiter une procédure dédiée."
+        tk.Label(dialog, text="Installation et désinstallation",
+                 bg="white", fg="#202124", font=("Arial", 10, "bold")).pack(anchor="w", padx=20, pady=(5, 3))
+        details = tk.Text(dialog, height=7, wrap="word", font=("Arial", 9),
+                          bg="#f5f6f8", relief="flat", padx=10, pady=8)
+        details.pack(fill="both", expand=True, padx=20, pady=(0, 12))
+        details.insert("1.0", install_info + "\\n\\n" + uninstall_info)
+        details.config(state="disabled")
+        last = next((item for item in reversed(read_icon_audit()) if item == logo), None)
+        icon_audit = read_icon_audit().get(logo, {})
+        icon_source = icon_audit.get("source", "Pas encore contrôlée")
+        tk.Label(dialog, text="Icône : " + icon_source,
+                 bg="white", fg="#777777", font=("Arial", 8),
+                 wraplength=470).pack(anchor="w", padx=20, pady=(0, 8))
+        buttons = tk.Frame(dialog, bg="white")
+        buttons.pack(fill="x", padx=20, pady=(0, 16))
+        if target and str(target).startswith(("https://", "http://")):
+            tk.Button(buttons, text="Site officiel",
+                      command=lambda: webbrowser.open(target),
+                      font=("Arial", 9), padx=10, pady=6).pack(side="left")
+        tk.Button(buttons, text="Fermer", command=dialog.destroy,
+                  bg="#e52535", fg="white", relief="flat",
+                  font=("Arial", 9, "bold"), padx=14, pady=6).pack(side="right")
+
+    def open_install_queue(self):
+        installable = []
+        for index, app in enumerate(self.recommended_apps):
+            name, description, kind, target, logo = app
+            if kind in ("apt", "flatpak", "webapp", "google_webapp", "pyscrlink", "mini_ia"):
+                installable.append((index, name, kind))
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Installation groupée")
+        dialog.geometry("520x570")
+        dialog.minsize(420, 400)
+        dialog.transient(self.root)
+        dialog.configure(bg="white")
+        tk.Label(dialog, text="Préparer une installation groupée",
+                 bg="white", fg="#202124", font=("Arial", 16, "bold")).pack(anchor="w", padx=18, pady=(16, 4))
+        tk.Label(dialog, text="Sélectionne plusieurs applications. Chaque installation conserve ses confirmations habituelles.",
+                 bg="white", fg="#666666", font=("Arial", 9), wraplength=470,
+                 justify="left").pack(anchor="w", padx=18, pady=(0, 10))
+        frame = tk.Frame(dialog, bg="white")
+        frame.pack(fill="both", expand=True, padx=18, pady=4)
+        scrollbar = tk.Scrollbar(frame)
+        scrollbar.pack(side="right", fill="y")
+        listing = tk.Listbox(frame, selectmode=tk.EXTENDED, exportselection=False,
+                             font=("Arial", 9), yscrollcommand=scrollbar.set)
+        listing.pack(side="left", fill="both", expand=True)
+        scrollbar.config(command=listing.yview)
+        for index, name, kind in installable:
+            listing.insert(tk.END, f"{name}  •  {kind}")
+        progress = tk.Label(dialog, text="Aucune application sélectionnée.",
+                            bg="white", fg="#666666", font=("Arial", 9))
+        progress.pack(anchor="w", padx=18, pady=8)
+        bar = ttk.Progressbar(dialog, mode="determinate", maximum=100)
+        bar.pack(fill="x", padx=18, pady=(0, 10))
+        controls = tk.Frame(dialog, bg="white")
+        controls.pack(fill="x", padx=18, pady=(0, 16))
+        tk.Button(controls, text="Tout sélectionner",
+                  command=lambda: listing.select_set(0, tk.END),
+                  font=("Arial", 9), padx=9, pady=7).pack(side="left")
+        def begin():
+            selected = list(listing.curselection())
+            if not selected:
+                messagebox.showinfo("Installation groupée", "Sélectionne au moins une application.", parent=dialog)
+                return
+            queue_items = [installable[pos][0] for pos in selected]
+            if not messagebox.askyesno("Confirmer la file",
+                                       f"Lancer les opérations pour {len(queue_items)} application(s) ? "
+                                       "Chaque installateur pourra demander une confirmation supplémentaire.",
+                                       parent=dialog):
+                return
+            listing.config(state="disabled")
+            self._install_queue_cancelled = False
+            bar.config(maximum=len(queue_items), value=0)
+            self._run_install_queue(queue_items, 0, dialog, progress, bar)
+        tk.Button(controls, text="Démarrer la file", command=begin,
+                  bg="#e52535", fg="white", relief="flat",
+                  font=("Arial", 9, "bold"), padx=12, pady=7).pack(side="right")
+        tk.Button(controls, text="Fermer", command=dialog.destroy,
+                  font=("Arial", 9), padx=10, pady=7).pack(side="right", padx=6)
+
+    def _run_install_queue(self, queue_items, position, dialog, progress, bar):
+        if not dialog.winfo_exists():
+            return
+        if getattr(self, "_install_queue_cancelled", False):
+            return
+        if position >= len(queue_items):
+            progress.config(text=f"File terminée : {len(queue_items)} application(s) traitée(s).")
+            messagebox.showinfo("Installation groupée",
+                                "La file est terminée. Consulte les messages de chaque application pour vérifier son résultat.",
+                                parent=dialog)
+            return
+        index = queue_items[position]
+        name = self.recommended_apps[index][0]
+        progress.config(text=f"Opération {position + 1}/{len(queue_items)} : {name}")
+        record_operation(name, "install_queue", "started", f"position {position + 1}/{len(queue_items)}")
+        try:
+            self.install_recommended(index)
+            record_operation(name, "install_queue", "processed",
+                             "L'installateur s'est terminé; vérifier son message de résultat.")
+        except Exception as error:
+            record_operation(name, "install_queue", "error", str(error))
+            messagebox.showerror("Erreur d'installation", name + " : " + str(error), parent=dialog)
+        bar.config(value=position + 1)
+        self.root.after(150, lambda: self._run_install_queue(
+            queue_items, position + 1, dialog, progress, bar))
+
+    def show_operation_log(self):
+        entries = read_operations(100)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Journal des opérations")
+        dialog.geometry("650x420")
+        dialog.transient(self.root)
+        dialog.configure(bg="white")
+        tk.Label(dialog, text="Historique local des files d'installation",
+                 bg="white", fg="#202124", font=("Arial", 14, "bold")).pack(anchor="w", padx=16, pady=12)
+        area = tk.Text(dialog, wrap="word", font=("Arial", 9), bg="#f5f6f8",
+                       relief="flat", padx=10, pady=8)
+        area.pack(fill="both", expand=True, padx=16, pady=(0, 16))
+        if not entries:
+            area.insert("1.0", "Aucune opération groupée enregistrée.")
+        else:
+            lines = []
+            for item in reversed(entries):
+                stamp = time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(item.get("timestamp", 0)))
+                lines.append(f"{stamp} • {item.get('name', 'Application')} • {item.get('action', '')} • {item.get('status', '')} • {item.get('detail', '')}")
+            area.insert("1.0", "\\n".join(lines))
+        area.config(state="disabled")
 
     def build_recommended_cards_batch(self):
         """Construit progressivement le catalogue pour ne pas figer la fenêtre."""
@@ -1801,13 +1972,21 @@ Categories=Utility;
             ).grid(row=2, column=0, columnspan=3,
                    sticky="ew", padx=11, pady=(0, 8))
             action = "Ouvrir" if kind in ("web", "local") else "Installer"
+            actions = tk.Frame(card, bg="white")
+            actions.grid(row=3, column=0, columnspan=3,
+                         sticky="ew", padx=10, pady=(0, 9))
+            actions.grid_columnconfigure(0, weight=1)
+            actions.grid_columnconfigure(1, weight=1)
             tk.Button(
-                card, text=action, command=partial(self.install_recommended, index),
+                actions, text=action, command=partial(self.install_recommended, index),
                 bg="#e52535", fg="white", activebackground="#c91d2b",
                 activeforeground="white", font=("Arial", 9, "bold"),
-                relief="flat", padx=10, pady=5
-            ).grid(row=3, column=0, columnspan=3,
-                   sticky="ew", padx=10, pady=(0, 10))
+                relief="flat", padx=8, pady=5
+            ).grid(row=0, column=0, sticky="ew", padx=(0, 3))
+            tk.Button(
+                actions, text="Détails", command=partial(self.show_recommended_details, index),
+                font=("Arial", 9), relief="solid", bd=1, padx=8, pady=5
+            ).grid(row=0, column=1, sticky="ew", padx=(3, 0))
             searchable = (app_name + " " + description + " " + kind + " " +
                           target + " " + category).casefold()
             self.recommended_card_entries.append((card, searchable, category))
