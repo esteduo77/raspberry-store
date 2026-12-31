@@ -654,6 +654,8 @@ class RaspberryStore:
                   font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Ouvrir le dossier", command=self.open_selected_app_folder,
                   font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
+        tk.Button(buttons, text="Restaurer une sauvegarde", command=self.restore_selected_app,
+                  font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Supprimer", command=self.remove_selected_app,
                   bg="#e52535", fg="white", relief="flat",
                   font=("Arial", 10, "bold"), padx=14, pady=9).pack(side="left", padx=5)
@@ -709,6 +711,74 @@ class RaspberryStore:
         folder = self.installed_app_entries[selection[0]][0]
         if shutil.which("xdg-open"):
             subprocess.Popen(["xdg-open", str(folder)])
+
+    def restore_selected_app(self):
+        selection = self.apps_list.curselection()
+        if not selection:
+            messagebox.showinfo("Restauration", "Sélectionne l'application à restaurer.")
+            return
+        current_folder, current_id, name = self.installed_app_entries[selection[0]]
+        backup_root = BACKUPS / current_id
+        backups = []
+        if backup_root.is_dir():
+            backups = sorted(
+                (p for p in backup_root.iterdir()
+                 if p.is_dir() and (p / "application.json").is_file()),
+                key=lambda p: p.stat().st_mtime, reverse=True)
+        # Après une mise à jour, l'ancien identifiant peut différer du nouveau.
+        if not backups:
+            for candidate_root in BACKUPS.iterdir():
+                if not candidate_root.is_dir():
+                    continue
+                for candidate in candidate_root.iterdir():
+                    info_file = candidate / "BACKUP_INFO.json"
+                    if info_file.is_file():
+                        try:
+                            info = json.loads(info_file.read_text(encoding="utf-8"))
+                            if info.get("name") == name:
+                                backups.append(candidate)
+                        except Exception:
+                            pass
+            backups.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        if not backups:
+            messagebox.showinfo("Restauration", "Aucune sauvegarde disponible pour cette application.")
+            return
+        backup = backups[0]
+        if not messagebox.askyesno(
+                "Confirmer la restauration",
+                f"Restaurer {name} depuis la sauvegarde du {time.strftime('%d/%m/%Y %H:%M', time.localtime(backup.stat().st_mtime))} ?\\n"
+                "La version actuellement installée sera remplacée."):
+            return
+        try:
+            restored_metadata = json.loads(
+                (backup / "application.json").read_text(encoding="utf-8"))
+            restored_id = str(restored_metadata.get("id") or current_id)
+            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", restored_id):
+                raise ValueError("Identifiant de sauvegarde invalide.")
+            restored_folder = APPS / restored_id
+            staging = APPS / (".restore-" + uuid.uuid4().hex)
+            shutil.copytree(backup, staging, ignore=shutil.ignore_patterns("BACKUP_INFO.json"))
+            old_folder = APPS / (".before-restore-" + uuid.uuid4().hex)
+            if current_folder.exists():
+                current_folder.rename(old_folder)
+            try:
+                staging.rename(restored_folder)
+            except Exception:
+                if old_folder.exists() and not current_folder.exists():
+                    old_folder.rename(current_folder)
+                raise
+            if old_folder.exists():
+                shutil.rmtree(old_folder, ignore_errors=True)
+            restored_metadata["id"] = restored_id
+            (restored_folder / "application.json").write_text(
+                json.dumps(restored_metadata, ensure_ascii=False, indent=2),
+                encoding="utf-8")
+            desktop_shortcut(name, restored_folder, restored_id, icon="applications-internet")
+            self.refresh_installed_apps()
+            self.refresh_icons()
+            messagebox.showinfo("Restauration terminée", name + " a été restaurée.")
+        except Exception as error:
+            messagebox.showerror("Restauration impossible", str(error))
 
     def remove_selected_app(self):
         selection = self.apps_list.curselection()
