@@ -2525,7 +2525,7 @@ Categories=Utility;
         name, kind, target, logo, result = self.compatibility_entries[selection[0]]
         entries = [item for item in read_history()
                    if item.get("kind") == "apt" and item.get("target") == target
-                   and item.get("action") == "install" and item.get("previous_version")]
+                   and item.get("action") in ("install", "update") and item.get("previous_version")]
         if not entries:
             messagebox.showinfo("Restauration indisponible",
                                 "Aucune version précédente n'a été enregistrée par Raspberry Store pour cette application.")
