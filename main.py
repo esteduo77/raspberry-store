@@ -22,6 +22,8 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt
+
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
 APPS = BASE / "applications"
@@ -269,6 +271,7 @@ class RaspberryStore:
             ("▦", "Mes\napplications", "apps"),
             ("◇", "Icônes\nd'apps", "icons"),
             ("↓", "Mises à\njour", "updates"),
+            ("✓", "Diagnostic\nPi 4", "compatibility"),
         ]
         for symbol, label, key in self.nav_items:
             button = tk.Button(sidebar, text=symbol + "\n" + label,
@@ -289,11 +292,13 @@ class RaspberryStore:
         self.updates_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.recommended_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.apps_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.compatibility_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.build_install_tab()
         self.build_apps_tab()
         self.build_recommended_tab()
         self.build_updates_tab()
         self.build_icons_tab()
+        self.build_compatibility_tab()
         self.show_page("recommended")
         self.refresh_existing_web_launchers()
         # Recherche GitHub automatique au démarrage, sans bloquer la fenêtre.
@@ -308,6 +313,7 @@ class RaspberryStore:
             "apps": (self.apps_tab, "Mes applications"),
             "icons": (self.icons_tab, "Icônes d'apps"),
             "updates": (self.updates_tab, "Mises à jour"),
+            "compatibility": (self.compatibility_tab, "Diagnostic Pi 4"),
         }
         if key not in pages:
             return
@@ -2281,8 +2287,11 @@ Categories=Utility;
                 "Le gestionnaire de paquets demandera l'autorisation administrateur."):
             return
         try:
+            previous_version = installed_version(target)
             result = subprocess.run(["pkexec", "apt", "install", "-y", target], check=False)
             if result.returncode == 0:
+                new_version = installed_version(target)
+                record_install(app_name, "apt", target, previous_version, new_version)
                 shortcut = self.create_recommended_desktop_shortcut(app_name, target)
                 messagebox.showinfo(
                     "Raspberry Store",
@@ -2365,6 +2374,107 @@ Categories=Utility;
         except Exception as error:
             self.install_status.config(text="Installation de " + app_name + " échouée", fg="#e52535")
             messagebox.showerror("Installation impossible", str(error))
+
+
+    def build_compatibility_tab(self):
+        p = self.compatibility_tab
+        self.title(p, "Diagnostic du catalogue sur ce Raspberry Pi")
+        tk.Label(
+            p, text="Vérifie les dépôts APT de cette machine, l'architecture et l'historique local.",
+            bg="white", fg="#555555", font=("Arial", 10), wraplength=700
+        ).pack(pady=(4, 8))
+        actions = tk.Frame(p, bg="white")
+        actions.pack(fill="x", padx=14, pady=6)
+        tk.Button(actions, text="Analyser les applications", command=self.refresh_compatibility,
+                  bg="#e52535", fg="white", relief="flat",
+                  font=("Arial", 10, "bold"), padx=12, pady=8).pack(side="left", padx=4)
+        tk.Button(actions, text="Désinstaller le paquet sélectionné", command=self.remove_selected_catalog_app,
+                  font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
+        tk.Button(actions, text="Restaurer la version précédente", command=self.rollback_selected_catalog_app,
+                  font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
+        self.compatibility_list = tk.Listbox(p, height=18, font=("Arial", 9),
+                                             selectmode=tk.SINGLE, exportselection=False)
+        self.compatibility_list.pack(fill="both", expand=True, padx=14, pady=8)
+        self.compatibility_entries = []
+        self.compatibility_status = tk.Label(
+            p, text="L'analyse se fait sur ce Raspberry Pi, pas sur un modèle théorique.",
+            bg="white", fg="#666666", font=("Arial", 9), wraplength=700)
+        self.compatibility_status.pack(pady=(0, 8))
+        self.refresh_compatibility()
+
+    def refresh_compatibility(self):
+        if not hasattr(self, "compatibility_list"):
+            return
+        self.compatibility_list.delete(0, tk.END)
+        self.compatibility_entries = []
+        self.compatibility_status.config(text="Analyse des dépôts et de l'architecture…")
+        apps = list(self.recommended_apps)
+        def worker():
+            results = []
+            for name, description, kind, target, logo in apps:
+                result = audit_app(name, kind, target)
+                results.append((name, kind, target, logo, result))
+            def finish():
+                self.compatibility_list.delete(0, tk.END)
+                self.compatibility_entries = results
+                counts = {"repo": 0, "unknown": 0, "incompatible": 0}
+                for name, kind, target, logo, result in results:
+                    counts[result["status"]] = counts.get(result["status"], 0) + 1
+                    self.compatibility_list.insert(
+                        tk.END, f"{result['label']}  •  {name} — {result['detail']}")
+                self.compatibility_status.config(
+                    text=f"Analyse terminée : {counts['repo']} disponibles selon les dépôts, "
+                         f"{counts['unknown']} non vérifiées, {counts['incompatible']} incompatibles. "
+                         "La présence dans APT ne prouve pas que l'application se lance correctement.")
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+        threading.Thread(target=worker, daemon=True).start()
+
+    def remove_selected_catalog_app(self):
+        selection = self.compatibility_list.curselection()
+        if not selection:
+            messagebox.showinfo("Raspberry Store", "Sélectionne une application.")
+            return
+        name, kind, target, logo, result = self.compatibility_entries[selection[0]]
+        if kind != "apt":
+            messagebox.showinfo("Désinstallation", "La désinstallation guidée est actuellement disponible pour les paquets APT. Les applications Web ne sont pas installées comme paquets.")
+            return
+        if not messagebox.askyesno("Désinstaller " + name,
+                                   "Retirer le paquet " + target + " ? Les dépendances devenues inutiles ne seront pas supprimées automatiquement."):
+            return
+        try:
+            uninstall_apt(target)
+            messagebox.showinfo("Raspberry Store", name + " a été désinstallé.")
+            self.refresh_compatibility()
+        except Exception as error:
+            messagebox.showerror("Désinstallation impossible", str(error))
+
+    def rollback_selected_catalog_app(self):
+        selection = self.compatibility_list.curselection()
+        if not selection:
+            messagebox.showinfo("Raspberry Store", "Sélectionne une application.")
+            return
+        name, kind, target, logo, result = self.compatibility_entries[selection[0]]
+        entries = [item for item in read_history()
+                   if item.get("kind") == "apt" and item.get("target") == target
+                   and item.get("action") == "install" and item.get("previous_version")]
+        if not entries:
+            messagebox.showinfo("Restauration indisponible",
+                                "Aucune version précédente n'a été enregistrée par Raspberry Store pour cette application.")
+            return
+        previous = entries[-1]["previous_version"]
+        if not messagebox.askyesno("Restaurer " + name,
+                                   "Tenter de réinstaller la version précédente " + previous + " ? "
+                                   "Elle doit encore être disponible dans les dépôts configurés."):
+            return
+        try:
+            rollback_apt(target, previous)
+            messagebox.showinfo("Raspberry Store", "La restauration de " + name + " est terminée.")
+            self.refresh_compatibility()
+        except Exception as error:
+            messagebox.showerror("Restauration impossible", str(error))
 
     def build_updates_tab(self):
         p = self.updates_tab
