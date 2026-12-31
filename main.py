@@ -1353,6 +1353,7 @@ Categories=Utility;
             ("Arduino", "Consulter l'environnement et les ressources officielles pour programmer des cartes Arduino.", "web", "https://www.arduino.cc/", "arduino"),
             ("Open Roberta Lab (LEGO EV3)", "Programmer ton robot LEGO MINDSTORMS EV3 avec des blocs visuels, tester des programmes dans le simulateur et afficher le code. La connexion au robot dépend du firmware et du mode USB/Wi-Fi utilisés.", "webapp", "https://lab.open-roberta.org/", "open-roberta"),
             ("Pybricks Code (LEGO EV3)", "Programmer le LEGO MINDSTORMS EV3 avec des blocs ou Python et communiquer en Bluetooth avec le firmware Pybricks 4.1 ou ultérieur. Sur Raspberry Pi OS, Chromium doit activer les fonctions Web expérimentales pour le Bluetooth.", "webapp", "https://code.pybricks.com/", "pybricks-ev3"),
+            ("EV3 Blocs (LEGO Mindstorms)", "Programmer la brique LEGO EV3 avec des blocs visuels : moteurs, capteurs, écran et sons. Connexion USB ou Bluetooth, avec mode simulation. L’archive ev3-blocs.zip doit être présente sur le Raspberry Pi.", "ev3_blocs", "", "ev3-blocs"),
             ("Mini IA locale", "Assistant IA fonctionnant directement sur le Raspberry Pi, sans envoyer les conversations à un service cloud. Installation longue et modèle léger : réponses parfois lentes.", "mini_ia", "", "mini-ia"),
             ("GNOME Calculator", "Application productivité : GNOME Calculator. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-calculator", "gnome-calculator"),
             ("GNOME Calendar", "Application productivité : GNOME Calendar. Vérifier la disponibilité du paquet sur la version et l'architecture du Raspberry Pi avant installation.", "apt", "gnome-calendar", "gnome-calendar"),
@@ -2419,6 +2420,68 @@ Categories=Utility;
             self.install_status.config(text="Installation de Scratch Link échouée", fg="#e52535")
             messagebox.showerror("Installation de Scratch Link", str(error))
 
+    def install_ev3_blocs(self):
+        """Installe EV3 Blocs depuis l'archive fournie par l'utilisateur."""
+        filename = filedialog.askopenfilename(
+            title="Choisir l'archive EV3 Blocs",
+            filetypes=[("Archive EV3 Blocs", "*.zip"), ("Tous les fichiers", "*.*")])
+        if not filename:
+            return
+        if not messagebox.askyesno(
+                "Installer EV3 Blocs",
+                "L'application va être installée dans ton espace utilisateur. "
+                "Son installateur demandera ensuite une autorisation administrateur "
+                "pour ajouter la règle d'accès USB à la brique EV3.\n\n"
+                "La connexion Bluetooth nécessite un appairage préalable. Continuer ?"):
+            return
+        terminal = shutil.which("lxterminal") or shutil.which("x-terminal-emulator")
+        if not terminal:
+            messagebox.showerror("Terminal introuvable", "Aucun terminal graphique n'a été trouvé.")
+            return
+        staging = BASE / "ev3-blocs-source"
+        try:
+            archive = Path(filename)
+            if not zipfile.is_zipfile(archive):
+                raise ValueError("Le fichier sélectionné n'est pas une archive ZIP valide.")
+            staging.mkdir(parents=True, exist_ok=True)
+            total = 0
+            with zipfile.ZipFile(archive) as z:
+                members = [m for m in z.infolist() if not m.is_dir()]
+                if len(members) > 80:
+                    raise ValueError("L'archive contient trop de fichiers.")
+                for member in members:
+                    rel = PurePosixPath(member.filename)
+                    if rel.is_absolute() or ".." in rel.parts or not rel.parts or rel.parts[0] != "ev3-blocs":
+                        raise ValueError("Chemin inattendu dans l'archive : " + member.filename)
+                    total += member.file_size
+                    if total > 8 * 1024 * 1024:
+                        raise ValueError("L'archive dépasse la taille maximale autorisée.")
+                for member in members:
+                    rel = PurePosixPath(member.filename)
+                    destination = staging.joinpath(*rel.parts)
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(member) as source, destination.open("wb") as target:
+                        shutil.copyfileobj(source, target)
+            source_dir = staging / "ev3-blocs"
+            required = [source_dir / "install.sh", source_dir / "server.py",
+                        source_dir / "ev3.py", source_dir / "web" / "index.html"]
+            if not all(p.is_file() for p in required):
+                raise ValueError("L'archive ne contient pas tous les fichiers indispensables.")
+            import shlex
+            command = (
+                "cd " + shlex.quote(str(source_dir)) + " && sh install.sh; "
+                "status=$?; echo; "
+                "if [ $status -eq 0 ]; then echo 'EV3 Blocs est installé. Ouvre-le depuis le menu.'; "
+                "else echo 'Installation interrompue ou en erreur.'; fi; read -r _"
+            )
+            subprocess.Popen([terminal, "-e", "bash", "-lc", command])
+            messagebox.showinfo(
+                "Installation lancée",
+                "L'installation d'EV3 Blocs a été ouverte dans un terminal. "
+                "Garde la fenêtre ouverte et valide la demande d'autorisation USB si tu souhaites utiliser le câble.")
+        except Exception as error:
+            messagebox.showerror("Installation impossible", str(error))
+
     def install_mini_ia(self):
         """Télécharge les sources Mini IA du dépôt puis ouvre l'installateur dans un terminal."""
         if not messagebox.askyesno(
@@ -2480,6 +2543,9 @@ Categories=Utility;
         app_name, description, kind, target, logo = self.recommended_apps[index]
         if kind == "pyscrlink":
             self.install_pyscrlink()
+            return
+        if kind == "ev3_blocs":
+            self.install_ev3_blocs()
             return
         if kind == "mini_ia":
             self.install_mini_ia()
