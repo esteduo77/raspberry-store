@@ -228,46 +228,97 @@ class RaspberryStore:
     def __init__(self, root):
         self.root = root
         root.title("Raspberry Store")
-        root.geometry("760x570")
-        root.minsize(620, 460)
-        root.configure(bg="#ffffff")
+        root.geometry("1120x760")
+        root.minsize(820, 560)
+        root.configure(bg="#f5f6f8")
 
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure("TNotebook", background="white", borderwidth=0)
-        style.configure("TNotebook.Tab", padding=(22, 12), font=("Arial", 11, "bold"))
         style.configure("TButton", padding=9, font=("Arial", 10))
+        style.configure("TEntry", padding=7)
+        style.configure("TCombobox", padding=6)
 
-        header = tk.Frame(root, bg="#e52535", height=90)
+        # Interface inspirée du croquis : barre latérale fixe et espace de cartes.
+        shell = tk.Frame(root, bg="#f5f6f8")
+        shell.pack(fill="both", expand=True)
+        header = tk.Frame(shell, bg="white", height=76,
+                          highlightbackground="#e7e8eb", highlightthickness=1)
         header.pack(fill="x")
         header.pack_propagate(False)
-        tk.Label(header, text="Raspberry Store", bg="#e52535", fg="white",
-                 font=("Arial", 27, "bold")).pack(pady=(10, 0))
-        tk.Label(header, text="INSTALLER  •  ICÔNES", bg="#e52535", fg="white",
-                 font=("Arial", 10, "bold")).pack()
+        tk.Label(header, text="🍓", bg="white", fg="#e52535",
+                 font=("Arial", 25, "bold")).pack(side="left", padx=(22, 10))
+        tk.Label(header, text="Raspberry Store", bg="white", fg="#202124",
+                 font=("Arial", 23, "bold")).pack(side="left")
+        tk.Label(header, text="Découvre et installe tes applications",
+                 bg="white", fg="#777777", font=("Arial", 10)).pack(side="left", padx=18)
+        self.page_title = tk.Label(header, text="Recommandées", bg="white",
+                                   fg="#e52535", font=("Arial", 11, "bold"))
+        self.page_title.pack(side="right", padx=24)
 
-        self.tabs = ttk.Notebook(root)
-        self.tabs.pack(fill="both", expand=True, padx=18, pady=18)
-        self.install_tab = tk.Frame(self.tabs, bg="white")
-        self.icons_tab = tk.Frame(self.tabs, bg="white")
-        self.updates_tab = tk.Frame(self.tabs, bg="white")
-        self.recommended_tab = tk.Frame(self.tabs, bg="white")
-        self.apps_tab = tk.Frame(self.tabs, bg="white")
-        self.tabs.add(self.install_tab, text="  Installer  ")
-        self.tabs.add(self.apps_tab, text="  Mes applications  ")
-        self.tabs.add(self.recommended_tab, text="  Recommandées  ")
-        self.tabs.add(self.updates_tab, text="  Mises à jour  ")
-        self.tabs.add(self.icons_tab, text="  Gérer les icônes  ")
+        body = tk.Frame(shell, bg="#f5f6f8")
+        body.pack(fill="both", expand=True)
+        sidebar = tk.Frame(body, bg="white", width=94,
+                           highlightbackground="#e7e8eb", highlightthickness=1)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+        self.nav_buttons = {}
+        self.nav_items = [
+            ("＋", "Ajouter\nun fichier", "install"),
+            ("✦", "Recommandées", "recommended"),
+            ("▦", "Mes\napplications", "apps"),
+            ("◇", "Icônes\nd'apps", "icons"),
+            ("↓", "Mises à\njour", "updates"),
+        ]
+        for symbol, label, key in self.nav_items:
+            button = tk.Button(sidebar, text=symbol + "\n" + label,
+                               command=lambda k=key: self.show_page(k),
+                               bg="#fff1f2" if key == "recommended" else "white",
+                               fg="#e52535" if key == "recommended" else "#555b66",
+                               activebackground="#fff1f2", activeforeground="#e52535",
+                               relief="flat", bd=0, cursor="hand2",
+                               font=("Arial", 11, "bold"), width=10, height=4,
+                               wraplength=78, justify="center")
+            button.pack(fill="x", padx=7, pady=7)
+            self.nav_buttons[key] = button
+
+        self.page_area = tk.Frame(body, bg="#f5f6f8")
+        self.page_area.pack(side="left", fill="both", expand=True, padx=18, pady=16)
+        self.install_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.icons_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.updates_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.recommended_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.apps_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.build_install_tab()
         self.build_apps_tab()
         self.build_recommended_tab()
         self.build_updates_tab()
         self.build_icons_tab()
+        self.show_page("recommended")
         self.refresh_existing_web_launchers()
         # Recherche GitHub automatique au démarrage, sans bloquer la fenêtre.
         self.root.after(1200, self.check_github_updates_on_start)
         self.root.after(1800, self.check_store_self_update)
 
+
+    def show_page(self, key):
+        pages = {
+            "install": (self.install_tab, "Ajouter un fichier"),
+            "recommended": (self.recommended_tab, "Recommandées"),
+            "apps": (self.apps_tab, "Mes applications"),
+            "icons": (self.icons_tab, "Icônes d'apps"),
+            "updates": (self.updates_tab, "Mises à jour"),
+        }
+        if key not in pages:
+            return
+        for frame in pages.values():
+            frame[0].place_forget()
+        frame, title = pages[key]
+        frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.page_title.config(text=title)
+        for nav_key, button in self.nav_buttons.items():
+            active = nav_key == key
+            button.config(bg="#fff1f2" if active else "white",
+                          fg="#e52535" if active else "#555b66")
 
     def check_store_self_update(self):
         """Compare le fichier local au fichier main.py publié sur GitHub."""
