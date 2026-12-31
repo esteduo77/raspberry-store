@@ -159,3 +159,27 @@ def is_flatpak_installed(app_id):
         return False
     code, out, _ = _run(["flatpak", "list", "--app", "--columns=application"], timeout=30)
     return code == 0 and app_id in out.splitlines()
+
+
+def tracked_apt_updates():
+    """Retourne les mises à jour APT des seuls paquets suivis par Raspberry Store."""
+    tracked = {
+        str(item.get("target")) for item in read_history()
+        if item.get("kind") == "apt" and item.get("action") in ("install", "update")
+        and item.get("target")
+    }
+    if not tracked or not shutil.which("apt"):
+        return []
+    code, out, _ = _run(["apt", "list", "--upgradable"], timeout=90)
+    if code != 0:
+        return []
+    found = []
+    for line in out.splitlines():
+        line = line.strip()
+        if not line or line.startswith("Listing...") or "/" not in line:
+            continue
+        fields = line.split()
+        package = fields[0].split("/", 1)[0]
+        if package in tracked:
+            found.append({"package": package, "version": fields[1] if len(fields) > 1 else ""})
+    return found
