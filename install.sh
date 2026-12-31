@@ -25,6 +25,14 @@ fi
 mv "$APP_DIR/main.py.tmp" "$APP_DIR/main.py"
 chmod +x "$APP_DIR/main.py"
 
+# Module de diagnostic ARM, historique et maintenance des applications.
+if command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 "$REPO_RAW/catalog_intelligence.py" -o "$APP_DIR/catalog_intelligence.py.tmp"
+else
+  wget -O "$APP_DIR/catalog_intelligence.py.tmp" "$REPO_RAW/catalog_intelligence.py"
+fi
+mv "$APP_DIR/catalog_intelligence.py.tmp" "$APP_DIR/catalog_intelligence.py"
+
 echo "Installation de l'icône Raspberry Store..."
 if command -v curl >/dev/null 2>&1; then
   curl -fL --retry 3 "$REPO_RAW/assets/raspberry-store-icon.svg" -o "$APP_DIR/raspberry-store-icon.svg"
