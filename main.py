@@ -2644,7 +2644,7 @@ Categories=Utility;
         tk.Button(actions, text="Historique", command=self.show_app_history,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         self.compatibility_list = tk.Listbox(p, height=18, font=("Arial", 9),
-                                             selectmode=tk.SINGLE, exportselection=False)
+                                             selectmode=tk.EXTENDED, exportselection=False)
         self.compatibility_list.pack(fill="both", expand=True, padx=14, pady=8)
         self.compatibility_entries = []
         self.compatibility_status = tk.Label(
@@ -2786,6 +2786,52 @@ Categories=Utility;
         except Exception as error:
             messagebox.showerror("Désinstallation impossible", str(error))
 
+    def remove_selected_catalog_apps(self):
+        selections = list(self.compatibility_list.curselection())
+        if not selections:
+            messagebox.showinfo("Raspberry Store", "Sélectionne une ou plusieurs applications.")
+            return
+        selected = [self.compatibility_entries[index] for index in selections]
+        names = [entry[0] for entry in selected]
+        preview = "\n".join(names[:12]) + ("\n…" if len(names) > 12 else "")
+        if not messagebox.askyesno(
+                "Confirmer la désinstallation",
+                "Retirer les éléments sélectionnés ?\n\n" + preview +
+                "\n\nLes données personnelles des applications Web seront conservées."):
+            return
+        completed = []
+        skipped = []
+        errors = []
+        for name, kind, target, logo, result_info in selected:
+            try:
+                if kind == "apt":
+                    uninstall_apt(target)
+                elif kind == "flatpak":
+                    result = subprocess.run(
+                        ["flatpak", "uninstall", "--user", "-y", target],
+                        capture_output=True, text=True, check=False, timeout=900)
+                    if result.returncode != 0:
+                        raise RuntimeError(result.stderr.strip() or "La désinstallation Flatpak a échoué.")
+                elif kind in ("webapp", "google_webapp"):
+                    slug = re.sub(r"[^a-z0-9-]+", "-", logo.lower()).strip("-")
+                    filename = "raspberry-store-" + slug + ".desktop"
+                    for folder in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
+                        (folder / filename).unlink(missing_ok=True)
+                else:
+                    skipped.append(name + " (retrait automatique non disponible)")
+                    continue
+                record_operation(name, "uninstall", "processed", "La commande de retrait s’est terminée sans erreur signalée.")
+                completed.append(name)
+            except Exception as error:
+                record_operation(name, "uninstall", "error", str(error))
+                errors.append(name + " : " + str(error))
+        self.refresh_compatibility()
+        summary = f"{len(completed)} élément(s) retiré(s)."
+        if skipped:
+            summary += "\nNon pris en charge : " + ", ".join(skipped[:5])
+        if errors:
+            summary += "\nErreurs : " + " ; ".join(errors[:3])
+        messagebox.showinfo("Désinstallation groupée", summary)
     def rollback_selected_catalog_app(self):
         selection = self.compatibility_list.curselection()
         if not selection:
