@@ -620,6 +620,11 @@ class RaspberryStore:
                   bg="#e52535", fg="white", activebackground="#c91d2b",
                   font=("Arial", 13, "bold"), relief="flat",
                   padx=20, pady=13).pack(pady=25)
+        tk.Button(p, text="Installer Wine + Box64",
+                  command=self.install_wine_support,
+                  bg="#f0f0f0", fg="#222222", activebackground="#e2e2e2",
+                  font=("Arial", 11, "bold"), relief="flat",
+                  padx=16, pady=10).pack(pady=(0, 12))
         self.install_status = tk.Label(p, text="Prêt à installer", bg="white",
                                        fg="#555555", font=("Arial", 10))
         self.install_status.pack(pady=10)
@@ -629,6 +634,17 @@ class RaspberryStore:
         self.install_progress.pack_forget()
         tk.Label(p, text="Les applications installées apparaîtront sur ton bureau.",
                  bg="white", fg="#777777", font=("Arial", 9)).pack(side="bottom", pady=20)
+
+    def install_wine_support(self):
+        """Propose l'installation contrôlée de Box64 et Wine x86-64."""
+        try:
+            from windows_apps import install_wine
+        except ImportError as error:
+            messagebox.showerror(
+                "Module Wine manquant",
+                "Le module windows_apps.py n’est pas installé. Mets à jour Raspberry Store.")
+            return False
+        return install_wine(self.root)
 
     def install_windows_application(self, source, name):
         """Délègue l’installation Windows au module isolé."""
