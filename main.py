@@ -1467,6 +1467,17 @@ Categories=Utility;
                     return self.install_zip_nonweb_archive(
                         source, name, github_info=github_info, quiet=quiet)
 
+                # Déterminer le dossier racine avant de chercher les exécutables.
+                min_depth = min(len(path.parts) for path in index_candidates)
+                best_candidates = [
+                    path for path in index_candidates if len(path.parts) == min_depth
+                ]
+                if len(best_candidates) != 1:
+                    raise ValueError(
+                        "Plusieurs fichiers index.html sont possibles. "
+                        "Prépare un ZIP ne contenant qu'une seule application.")
+                app_root = best_candidates[0].parent
+
                 # Un ZIP peut contenir un site et une véritable application.
                 # On cherche d'abord les points d'entrée natifs/Python dans le dossier retenu.
                 native_candidates = []
