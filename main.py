@@ -3675,6 +3675,8 @@ Categories=Utility;
         tk.Button(actions, text="Analyser les applications", command=self.refresh_compatibility,
                   bg="#e52535", fg="white", relief="flat",
                   font=("Arial", 10, "bold"), padx=12, pady=8).pack(side="left", padx=4)
+        tk.Button(actions, text="Installer Wine", command=self.install_wine_component,
+                  font=("Arial", 9, "bold"), padx=10, pady=8).pack(side="left", padx=4)
         tk.Button(actions, text="Désinstaller la sélection", command=self.remove_selected_catalog_apps,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         tk.Button(actions, text="Restaurer la version précédente", command=self.rollback_selected_catalog_app,
@@ -3692,6 +3694,17 @@ Categories=Utility;
             bg="white", fg="#666666", font=("Arial", 9), wraplength=700)
         self.compatibility_status.pack(pady=(0, 8))
         self.refresh_compatibility()
+
+    def install_wine_component(self):
+        """Lance l'installation de Wine depuis les dépôts APT configurés."""
+        try:
+            from windows_apps import install_wine
+        except ImportError:
+            messagebox.showerror(
+                "Module Wine manquant",
+                "Le module windows_apps.py est absent. Mets d'abord Raspberry Store à jour.")
+            return
+        install_wine(self.root)
 
     def refresh_compatibility(self):
         if not hasattr(self, "compatibility_list"):
