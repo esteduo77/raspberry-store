@@ -630,6 +630,17 @@ class RaspberryStore:
         tk.Label(p, text="Les applications installées apparaîtront sur ton bureau.",
                  bg="white", fg="#777777", font=("Arial", 9)).pack(side="bottom", pady=20)
 
+    def install_windows_application(self, source, name):
+        """Délègue l’installation Windows au module isolé."""
+        try:
+            from windows_apps import install_windows_app
+        except ImportError as error:
+            messagebox.showerror(
+                "Module Windows manquant",
+                "Le module windows_apps.py n’est pas installé. Mets à jour Raspberry Store.")
+            raise RuntimeError("Module windows_apps.py introuvable.") from error
+        return install_windows_app(self.root, source, name, APPS, DESKTOP)
+
     def get_file_installer(self, source):
         """Sélectionne un installateur spécialisé sans exécuter de code du fichier."""
         source = Path(source)
@@ -646,8 +657,8 @@ class RaspberryStore:
             ".tgz": self.extract_tar_archive,
             ".tar.xz": self.extract_tar_archive,
             ".txz": self.extract_tar_archive,
-            ".exe": self.store_incompatible_file,
-            ".msi": self.store_incompatible_file,
+            ".exe": self.install_windows_application,
+            ".msi": self.install_windows_application,
             ".dmg": self.store_incompatible_file,
             ".rpm": self.store_incompatible_file,
         }
@@ -908,6 +919,7 @@ class RaspberryStore:
             "zip": self.uninstall_managed_files,
             "python": self.uninstall_managed_files,
             "shell": self.uninstall_managed_files,
+            "windows": self.uninstall_managed_files,
             "managed": self.uninstall_managed_files,
         }
         # Les anciens paquets ZIP utilisent parfois le type webapp ou un type absent.
