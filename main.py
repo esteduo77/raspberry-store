@@ -805,8 +805,9 @@ class RaspberryStore:
             messagebox.showinfo("Restauration", "Sélectionne l'application à restaurer.")
             return
         current_folder, current_id, name = self.installed_app_entries[selection[0]]
-        backup_root = BACKUPS / current_id
+        backup_base = BACKUPS.resolve()
         backups = []
+        backup_root = backup_base / current_id
         if backup_root.is_dir():
             backups = sorted(
                 (p for p in backup_root.iterdir()
@@ -814,7 +815,7 @@ class RaspberryStore:
                 key=lambda p: p.stat().st_mtime, reverse=True)
         # Après une mise à jour, l'ancien identifiant peut différer du nouveau.
         if not backups:
-            for candidate_root in BACKUPS.iterdir():
+            for candidate_root in backup_base.iterdir():
                 if not candidate_root.is_dir():
                     continue
                 for candidate in candidate_root.iterdir():
@@ -824,47 +825,79 @@ class RaspberryStore:
                             info = json.loads(info_file.read_text(encoding="utf-8"))
                             if info.get("name") == name:
                                 backups.append(candidate)
-                        except Exception:
-                            pass
+                        except (OSError, json.JSONDecodeError):
+                            continue
             backups.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         if not backups:
             messagebox.showinfo("Restauration", "Aucune sauvegarde disponible pour cette application.")
             return
-        backup = backups[0]
+        backup = backups[0].resolve()
+        if not backup.is_relative_to(backup_base) or backup == backup_base:
+            messagebox.showerror("Restauration impossible", "Chemin de sauvegarde non autorisé.")
+            return
         if not messagebox.askyesno(
                 "Confirmer la restauration",
                 f"Restaurer {name} depuis la sauvegarde du {time.strftime('%d/%m/%Y %H:%M', time.localtime(backup.stat().st_mtime))} ?\\n"
                 "La version actuellement installée sera remplacée."):
             return
+
+        staging = APPS / (".restore-" + uuid.uuid4().hex)
+        old_folder = APPS / (".before-restore-" + uuid.uuid4().hex)
+        restored_folder = None
+        current_shortcut_removed = False
         try:
+            root_apps = APPS.resolve()
+            safe_current = current_folder.resolve()
+            if safe_current.parent != root_apps or safe_current == root_apps:
+                raise ValueError("Le dossier actuellement installé n'est pas autorisé.")
             restored_metadata = json.loads(
                 (backup / "application.json").read_text(encoding="utf-8"))
+            if not isinstance(restored_metadata, dict):
+                raise ValueError("Métadonnées de sauvegarde invalides.")
             restored_id = str(restored_metadata.get("id") or current_id)
             if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", restored_id):
                 raise ValueError("Identifiant de sauvegarde invalide.")
             restored_folder = APPS / restored_id
-            staging = APPS / (".restore-" + uuid.uuid4().hex)
+            if restored_folder.exists() and restored_folder.resolve() != safe_current:
+                raise ValueError("Le dossier de destination existe déjà; restauration annulée.")
+
             shutil.copytree(backup, staging, ignore=shutil.ignore_patterns("BACKUP_INFO.json"))
-            old_folder = APPS / (".before-restore-" + uuid.uuid4().hex)
-            if current_folder.exists():
-                current_folder.rename(old_folder)
-            try:
-                staging.rename(restored_folder)
-            except Exception:
-                if old_folder.exists() and not current_folder.exists():
-                    old_folder.rename(current_folder)
-                raise
-            if old_folder.exists():
-                shutil.rmtree(old_folder, ignore_errors=True)
             restored_metadata["id"] = restored_id
-            (restored_folder / "application.json").write_text(
+            (staging / "application.json").write_text(
                 json.dumps(restored_metadata, ensure_ascii=False, indent=2),
                 encoding="utf-8")
-            desktop_shortcut(name, restored_folder, restored_id, icon="applications-internet")
-            self.refresh_installed_apps()
-            self.refresh_icons()
+
+            safe_current.rename(old_folder)
+            try:
+                staging.rename(restored_folder)
+                desktop_shortcut(
+                    str(restored_metadata.get("name") or name),
+                    restored_folder, restored_id,
+                    icon=str(restored_metadata.get("icon") or "applications-internet"))
+                if current_id != restored_id:
+                    self._remove_managed_shortcuts(current_id)
+                    current_shortcut_removed = True
+                self.refresh_installed_apps()
+                self.refresh_icons()
+            except Exception:
+                if restored_folder.exists():
+                    shutil.rmtree(restored_folder, ignore_errors=True)
+                if old_folder.exists() and not safe_current.exists():
+                    old_folder.rename(safe_current)
+                self._remove_managed_shortcuts(restored_id)
+                raise
+
+            # Ne supprimer l'ancienne installation qu'après restauration complète.
+            shutil.rmtree(old_folder)
             messagebox.showinfo("Restauration terminée", name + " a été restaurée.")
         except Exception as error:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+            if old_folder.exists() and not Path(current_folder).exists():
+                try:
+                    old_folder.rename(Path(current_folder))
+                except OSError:
+                    pass
             messagebox.showerror("Restauration impossible", str(error))
 
     def get_app_uninstaller(self, metadata):
