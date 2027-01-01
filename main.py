@@ -1356,6 +1356,47 @@ Categories=Utility;
         except (OSError, subprocess.TimeoutExpired) as error:
             raise RuntimeError("Impossible de préparer l'environnement Python : " + str(error))
         return python
+    def install_declared_apt_dependencies(self, dependencies, quiet=False):
+        """Installe des dépendances APT nommées après simulation non destructive."""
+        if not dependencies:
+            return
+        if (not isinstance(dependencies, list) or len(dependencies) > 30
+                or any(not isinstance(package, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]{0,127}", package)
+                       for package in dependencies)):
+            raise ValueError("Liste de dépendances APT invalide dans manifest.json.")
+        packages = list(dict.fromkeys(dependencies))
+        if not shutil.which("apt-cache") or not shutil.which("apt-get") or not shutil.which("pkexec"):
+            raise RuntimeError("APT ou pkexec est indisponible : dépendances système non installées.")
+        unavailable = []
+        for package in packages:
+            check = subprocess.run(["apt-cache", "show", package], capture_output=True,
+                                   text=True, check=False, timeout=30)
+            if check.returncode != 0 or not check.stdout.strip():
+                unavailable.append(package)
+        if unavailable:
+            raise RuntimeError("Paquet(s) absent(s) des dépôts APT configurés : " + ", ".join(unavailable))
+        simulation = subprocess.run(
+            ["apt-get", "--simulate", "install", "--no-install-recommends", *packages],
+            capture_output=True, text=True, check=False, timeout=120,
+            env={**os.environ, "LC_ALL": "C"})
+        if simulation.returncode != 0:
+            detail = (simulation.stderr or simulation.stdout)[-1600:]
+            raise RuntimeError("APT ne peut pas résoudre les dépendances : " + detail)
+        removals = [line for line in simulation.stdout.splitlines() if line.startswith("Remv ")]
+        if removals:
+            raise RuntimeError("Installation refusée : APT prévoit de retirer des paquets existants : "
+                               + ", ".join(line.split()[1] for line in removals))
+        if not messagebox.askyesno(
+                "Dépendances système",
+                "Paquets APT demandés :\\n\\n" + ", ".join(packages)
+                + "\\n\\nSimulation sans suppression de paquets réussie. Installer depuis les dépôts déjà configurés ?",
+                parent=self.root):
+            raise RuntimeError("Installation annulée : dépendances système non acceptées.")
+        result = subprocess.run(
+            ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", *packages],
+            check=False, timeout=900)
+        if result.returncode != 0:
+            raise RuntimeError("L'installation des dépendances APT a échoué ou a été annulée.")
     def install_zip_nonweb_archive(self, source, name, github_info=None, quiet=False):
         """Installe un ZIP contenant une application Python ou un binaire Linux ARM64."""
         app_id = uuid.uuid4().hex[:12]
@@ -1420,6 +1461,16 @@ Categories=Utility;
                         raise RuntimeError("Installation annulée.")
                     selected = arm_candidates[answer - 1]
                 kind, entrypoint, machine = selected
+                manifest_path = PurePosixPath("manifest.json")
+                manifest_item = next((item for item, path in safe_files
+                                      if not item.is_dir() and path == manifest_path), None)
+                native_manifest = {}
+                if manifest_item is not None:
+                    with archive.open(manifest_item) as stream:
+                        native_manifest = json.loads(stream.read(1024 * 1024).decode("utf-8"))
+                    if not isinstance(native_manifest, dict):
+                        raise ValueError("manifest.json doit contenir un objet JSON.")
+                self.install_declared_apt_dependencies(native_manifest.get("dependencies", []), quiet=quiet)
                 if kind == "Linux ARM64" and machine != 183:
                     raise ValueError("Le binaire sélectionné n'est pas compatible ARM64.")
                 destination.mkdir(parents=True)
@@ -1556,6 +1607,16 @@ Categories=Utility;
                             raise RuntimeError("Installation annulée.")
                         chosen_kind, chosen_entry = choices[selected - 1]
                     # Le choix natif/Python est prioritaire sur la page web.
+                    native_manifest_path = (app_root / "manifest.json") if app_root.parts else PurePosixPath("manifest.json")
+                    native_manifest_item = next((item for item, path in safe_files
+                                                 if not item.is_dir() and path == native_manifest_path), None)
+                    native_manifest = {}
+                    if native_manifest_item is not None:
+                        with archive.open(native_manifest_item) as stream:
+                            native_manifest = json.loads(stream.read(1024 * 1024).decode("utf-8"))
+                        if not isinstance(native_manifest, dict):
+                            raise ValueError("manifest.json doit contenir un objet JSON.")
+                    self.install_declared_apt_dependencies(native_manifest.get("dependencies", []), quiet=quiet)
                     app_root_for_native = app_root
                     native_root = destination
                     for item, path in safe_files:
