@@ -1388,8 +1388,8 @@ Categories=Utility;
                                + ", ".join(line.split()[1] for line in removals))
         if not messagebox.askyesno(
                 "Dépendances système",
-                "Paquets APT demandés :\\n\\n" + ", ".join(packages)
-                + "\\n\\nSimulation sans suppression de paquets réussie. Installer depuis les dépôts déjà configurés ?",
+                "Paquets APT demandés :\n\n" + ", ".join(packages)
+                + "\n\nSimulation sans suppression de paquets réussie. Installer depuis les dépôts déjà configurés ?",
                 parent=self.root):
             raise RuntimeError("Installation annulée : dépendances système non acceptées.")
         result = subprocess.run(
