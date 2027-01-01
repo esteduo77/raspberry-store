@@ -2510,19 +2510,25 @@ Categories=Utility;
         return hashlib.sha256(raw).hexdigest()[:24]
 
     def read_app_reviews(self):
+        if hasattr(self, "_app_reviews_cache"):
+            return self._app_reviews_cache
         path = BASE / "avis-applications.json"
         if not path.exists():
-            return {}
+            self._app_reviews_cache = {}
+            return self._app_reviews_cache
         try:
             if path.stat().st_size > 2 * 1024 * 1024:
-                return {}
+                self._app_reviews_cache = {}
+                return self._app_reviews_cache
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or data.get("schema_version") != 1:
-                return {}
+                self._app_reviews_cache = {}
+                return self._app_reviews_cache
             reviews = data.get("reviews", {})
-            return reviews if isinstance(reviews, dict) else {}
+            self._app_reviews_cache = reviews if isinstance(reviews, dict) else {}
         except (OSError, ValueError, json.JSONDecodeError):
-            return {}
+            self._app_reviews_cache = {}
+        return self._app_reviews_cache
 
     def app_review_summary(self, app):
         entries = self.read_app_reviews().get(self._review_key(app), [])
@@ -2589,6 +2595,7 @@ Categories=Utility;
                 (BASE / "avis-applications.json").write_text(
                     json.dumps({"schema_version": 1, "reviews": fresh},
                                ensure_ascii=False, indent=2), encoding="utf-8")
+                self._app_reviews_cache = fresh
             except OSError as error:
                 messagebox.showerror("Enregistrement impossible", str(error), parent=dialog)
                 return
