@@ -33,11 +33,11 @@ class WindowsAppsTests(unittest.TestCase):
 
     def test_wine_install_plan_rejects_removing_existing_packages(self):
         self.assertFalse(windows_apps.wine_install_plan_is_safe(
-            "Inst libexample (2.0)\\nRemv important-package [1.0]\\n"))
+            "Inst libexample (2.0)\nRemv important-package [1.0]\n"))
 
     def test_wine_install_plan_accepts_non_destructive_simulation(self):
         self.assertTrue(windows_apps.wine_install_plan_is_safe(
-            "Inst libexample (2.0)\\nConf libexample (2.0)\\n"))
+            "Inst libexample (2.0)\nConf libexample (2.0)\n"))
 
     def test_wine_environment_is_isolated_per_prefix(self):
         with tempfile.TemporaryDirectory() as folder:
