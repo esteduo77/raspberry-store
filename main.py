@@ -1378,8 +1378,13 @@ Categories=Utility;
                     path for item, path in safe_files
                     if not item.is_dir() and path.suffix.lower() == ".py"
                     and path.name.lower() not in ("setup.py", "conftest.py")
-                    and not any(part.lower() in ("test", "tests", "docs", "examples") for part in path.parts)
+                    and not any(part.lower() in ("test", "tests", "docs", "examples", "__pycache__", ".venv")
+                                for part in path.parts)
                 ]
+                preferred_names = {"main.py", "app.py", "run.py", "launcher.py"}
+                preferred_python = [path for path in python_candidates if path.name.lower() in preferred_names]
+                if preferred_python:
+                    python_candidates = preferred_python
                 native_candidates = []
                 for item, path in safe_files:
                     if item.is_dir() or path.suffix.lower() in (".py", ".sh"):
@@ -1515,7 +1520,10 @@ Categories=Utility;
                     if item.is_dir() or (app_root.parts and path.parts[:len(app_root.parts)] != app_root.parts):
                         continue
                     relative = PurePosixPath(*path.parts[len(app_root.parts):]) if app_root.parts else path
-                    if relative.suffix.lower() == ".py" and relative.name.lower() not in ("setup.py", "conftest.py"):
+                    if (relative.suffix.lower() == ".py"
+                            and relative.name.lower() not in ("setup.py", "conftest.py")
+                            and not any(part.lower() in ("test", "tests", "docs", "examples", "__pycache__", ".venv")
+                                        for part in relative.parts)):
                         python_candidates.append(relative)
                     elif relative.name.lower() not in ("index.html",):
                         try:
@@ -1527,6 +1535,10 @@ Categories=Utility;
                                     native_candidates.append(relative)
                         except (OSError, RuntimeError, zipfile.BadZipFile):
                             pass
+                preferred_names = {"main.py", "app.py", "run.py", "launcher.py"}
+                preferred_python = [path for path in python_candidates if path.name.lower() in preferred_names]
+                if preferred_python:
+                    python_candidates = preferred_python
                 if native_candidates or python_candidates:
                     choices = [("Linux ARM64", path) for path in native_candidates]
                     choices += [("Python", path) for path in python_candidates]
