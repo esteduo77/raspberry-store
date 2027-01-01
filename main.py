@@ -844,7 +844,6 @@ class RaspberryStore:
         staging = APPS / (".restore-" + uuid.uuid4().hex)
         old_folder = APPS / (".before-restore-" + uuid.uuid4().hex)
         restored_folder = None
-        current_shortcut_removed = False
         try:
             root_apps = APPS.resolve()
             safe_current = current_folder.resolve()
@@ -874,9 +873,6 @@ class RaspberryStore:
                     str(restored_metadata.get("name") or name),
                     restored_folder, restored_id,
                     icon=str(restored_metadata.get("icon") or "applications-internet"))
-                if current_id != restored_id:
-                    self._remove_managed_shortcuts(current_id)
-                    current_shortcut_removed = True
                 self.refresh_installed_apps()
                 self.refresh_icons()
             except Exception:
@@ -887,8 +883,10 @@ class RaspberryStore:
                 self._remove_managed_shortcuts(restored_id)
                 raise
 
-            # Ne supprimer l'ancienne installation qu'après restauration complète.
-            shutil.rmtree(old_folder)
+            # Ne retirer l'ancien raccourci et dossier qu'après validation de la nouvelle installation.
+            if current_id != restored_id:
+                self._remove_managed_shortcuts(current_id)
+            shutil.rmtree(old_folder, ignore_errors=True)
             messagebox.showinfo("Restauration terminée", name + " a été restaurée.")
         except Exception as error:
             if staging.exists():
