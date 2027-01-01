@@ -8,6 +8,7 @@ import main
 class AptDependencyInstallerTests(unittest.TestCase):
     def setUp(self):
         self.store = main.RaspberryStore.__new__(main.RaspberryStore)
+        self.store.root = None
         self.which = patch("main.shutil.which", return_value="/usr/bin/tool")
         self.which.start()
         self.addCleanup(self.which.stop)
