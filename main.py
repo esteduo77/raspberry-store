@@ -254,6 +254,41 @@ def version_key(value):
     return parts + (0,) * (6 - len(parts))
 
 
+def download_verified_file(url, expected_sha256, destination, max_bytes=500 * 1024 * 1024):
+    """Télécharge uniquement en HTTPS et vérifie l'empreinte avant de publier le fichier."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError("Le téléchargement doit utiliser une URL HTTPS.")
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha256):
+        raise ValueError("Empreinte SHA-256 attendue invalide.")
+    request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+    digest = hashlib.sha256()
+    total = 0
+    destination = Path(destination)
+    temporary = destination.with_name(destination.name + ".part")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            if urllib.parse.urlparse(response.geturl()).scheme.lower() != "https":
+                raise ValueError("La redirection du téléchargement n'est pas sécurisée (HTTPS).")
+            with temporary.open("wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError("Le fichier dépasse la taille maximale autorisée.")
+                    digest.update(chunk)
+                    output.write(chunk)
+        if digest.hexdigest().lower() != expected_sha256.lower():
+            raise ValueError("Échec de vérification SHA-256 : le fichier reçu ne correspond pas à l'empreinte annoncée.")
+        temporary.replace(destination)
+        return digest.hexdigest()
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def read_update_manifest(url):
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -3573,13 +3608,28 @@ Categories=Utility;
 
         if kind == "manifest":
             remote = entry["remote"]
-            messagebox.showinfo(
-                "Mise à jour disponible",
-                f"Une version {remote['version']} de {entry['name']} est disponible.\\n\\n"
-                "Le manifeste distant a été vérifié en HTTPS et fournit une empreinte SHA-256. "
-                "Pour cette première version, télécharge le ZIP proposé par l'éditeur puis "
-                "réinstalle-le depuis l'onglet d'installation ZIP. "
-                "L'installation actuelle n'est pas modifiée.")
+            safe_name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(entry["name"])).strip(".-") or "application"
+            downloads = Path.home() / "Downloads"
+            if not downloads.is_dir():
+                downloads = Path.home() / "Téléchargements"
+            if not downloads.is_dir():
+                downloads = BASE / "telechargements-verifies"
+            downloads.mkdir(parents=True, exist_ok=True)
+            target = downloads / f"{safe_name}-{remote['version']}.zip"
+            if target.exists():
+                target = downloads / f"{safe_name}-{remote['version']}-{int(time.time())}.zip"
+            try:
+                digest = download_verified_file(
+                    remote["download_url"], remote["sha256"], target)
+                messagebox.showinfo(
+                    "Téléchargement vérifié",
+                    f"La version {remote['version']} de {entry['name']} a été téléchargée.\\n\\n"
+                    f"SHA-256 : {digest}\\n\\n"
+                    f"Fichier : {target}\\n\\n"
+                    "L'ancienne version n'a pas été modifiée. Tu peux maintenant installer "
+                    "ce ZIP depuis l'onglet d'installation.")
+            except Exception as error:
+                messagebox.showerror("Vérification cryptographique échouée", str(error))
             return
 
         if kind != "github":
