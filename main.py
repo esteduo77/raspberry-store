@@ -1341,7 +1341,7 @@ Categories=Utility;
                 value = line.strip()
                 if value and not value.startswith("#") and value.startswith(("-", "git+", "http:", "https:", "file:")):
                     raise ValueError("requirements.txt contient une option ou une source directe non autorisée.")
-            if not quiet and not messagebox.askyesno(
+            if not messagebox.askyesno(
                     "Dépendances Python",
                     "Créer un environnement isolé .venv et installer requirements.txt depuis PyPI ?",
                     parent=self.root):
@@ -1437,9 +1437,9 @@ Categories=Utility;
                 else:
                     python = self.prepare_python_environment(destination, quiet=quiet)
                     launch_code = (
-                        "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
-                        "app = Path(__file__).resolve().parent\\n"
-                        f"subprocess.Popen([{str(python)!r}, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\\n")
+                        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport subprocess\n"
+                        "app = Path(__file__).resolve().parent\n"
+                        f"subprocess.Popen([{str(python)!r}, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\n")
                 launcher = destination / "lancer.py"
                 launcher.write_text(launch_code, encoding="utf-8")
                 launcher.chmod(0o755)
@@ -1533,12 +1533,12 @@ Categories=Utility;
                     if len(choices) == 1:
                         chosen_kind, chosen_entry = choices[0]
                     else:
-                        labels = "\\n".join(
+                        labels = "\n".join(
                             f"{n + 1}. {kind} — {path}" for n, (kind, path) in enumerate(choices))
                         selected = simpledialog.askinteger(
                             "Choisir l'application principale",
-                            "Plusieurs programmes ont été détectés :\\n\\n" + labels
-                            + "\\n\\nNuméro du programme à lancer :",
+                            "Plusieurs programmes ont été détectés :\n\n" + labels
+                            + "\n\nNuméro du programme à lancer :",
                             parent=self.root, minvalue=1, maxvalue=len(choices))
                         if selected is None:
                             raise RuntimeError("Installation annulée.")
@@ -1564,16 +1564,16 @@ Categories=Utility;
                     if chosen_kind == "Linux ARM64":
                         entry_target.chmod(entry_target.stat().st_mode | 0o755)
                         launch_code = (
-                            "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
-                            "app = Path(__file__).resolve().parent\\n"
-                            f"subprocess.Popen([str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
+                            "#!/usr/bin/env python3\nfrom pathlib import Path\nimport subprocess\n"
+                            "app = Path(__file__).resolve().parent\n"
+                            f"subprocess.Popen([str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\n")
                         metadata_kind = "native"
                     else:
                         python = self.prepare_python_environment(native_root, quiet=quiet)
                         launch_code = (
-                            "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
-                            "app = Path(__file__).resolve().parent\\n"
-                            f"subprocess.Popen([{str(python)!r}, str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
+                            "#!/usr/bin/env python3\nfrom pathlib import Path\nimport subprocess\n"
+                            "app = Path(__file__).resolve().parent\n"
+                            f"subprocess.Popen([{str(python)!r}, str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\n")
                     launcher = native_root / "lancer.py"
                     launcher.write_text(launch_code, encoding="utf-8")
                     launcher.chmod(0o755)
@@ -1592,8 +1592,8 @@ Categories=Utility;
                     if not quiet:
                         messagebox.showinfo(
                             "Raspberry Store",
-                            f"{name} a été installée comme application {chosen_kind}.\\n"
-                            f"Point d'entrée : {chosen_entry}\\n\\n"
+                            f"{name} a été installée comme application {chosen_kind}.\n"
+                            f"Point d'entrée : {chosen_entry}\n\n"
                             "La version native est privilégiée. Vérifie la provenance du ZIP avant de lancer le programme.")
                     self.refresh_icons()
                     return app_id
@@ -1735,9 +1735,9 @@ Categories=Utility;
                         + ", ".join(unavailable))
                 if not messagebox.askyesno(
                         "Installer les dépendances",
-                        "Cette application demande les paquets APT suivants :\\n\\n"
+                        "Cette application demande les paquets APT suivants :\n\n"
                         + ", ".join(dependencies)
-                        + "\\n\\nIls seront installés depuis les dépôts APT déjà configurés. Continuer ?"):
+                        + "\n\nIls seront installés depuis les dépôts APT déjà configurés. Continuer ?"):
                     raise RuntimeError("Installation annulée : dépendances non installées.")
                 result = subprocess.run(
                     ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", *dependencies],
