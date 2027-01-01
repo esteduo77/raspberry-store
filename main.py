@@ -60,7 +60,7 @@ def main():
         root.withdraw()
         messagebox.showerror(
             "Composant manquant",
-            "Le moteur de fenêtre d'application n'est pas installé.\\n"
+            "Le moteur de fenêtre d'application n'est pas installé.\n"
             "Relance l'installation de Raspberry Store pour installer python3-webview."
         )
         return
@@ -464,7 +464,7 @@ class RaspberryStore:
                 def ask_update():
                     if not messagebox.askyesno(
                             "Mise à jour de Raspberry Store",
-                            "Une nouvelle version de Raspberry Store est disponible sur GitHub.\\n\\n"
+                            "Une nouvelle version de Raspberry Store est disponible sur GitHub.\n\n"
                             "Veux-tu télécharger et installer cette version maintenant ?"):
                         return
                     try:
@@ -494,7 +494,7 @@ class RaspberryStore:
                         temp_file.replace(local_file)
                         messagebox.showinfo(
                             "Mise à jour téléchargée",
-                            "Raspberry Store a été mis à jour sur le disque.\\n\\n"
+                            "Raspberry Store a été mis à jour sur le disque.\n\n"
                             "Ferme puis rouvre Raspberry Store pour utiliser la nouvelle version.")
                     except Exception as error:
                         messagebox.showerror("Mise à jour impossible", str(error))
@@ -661,7 +661,7 @@ class RaspberryStore:
         if suffix == ".zip":
             repository_url = simpledialog.askstring(
                 "Mises à jour GitHub",
-                "Lien du dépôt GitHub de cette application (facultatif) :\\n"
+                "Lien du dépôt GitHub de cette application (facultatif) :\n"
                 "Exemple : https://github.com/proprietaire/projet")
             if repository_url and repository_url.strip():
                 try:
@@ -669,8 +669,8 @@ class RaspberryStore:
                 except Exception as error:
                     messagebox.showwarning(
                         "Suivi des mises à jour impossible",
-                        "Le dépôt GitHub n'a pas pu être reconnu :\\n" + str(error) +
-                        "\\n\\nL'application sera installée sans suivi des mises à jour.")
+                        "Le dépôt GitHub n'a pas pu être reconnu :\n" + str(error) +
+                        "\n\nL'application sera installée sans suivi des mises à jour.")
         try:
             self.install_status.config(text="Préparation de l'installation…", fg="#555555")
             self.install_progress.pack(pady=(4, 10))
@@ -816,7 +816,7 @@ class RaspberryStore:
         backup = backups[0]
         if not messagebox.askyesno(
                 "Confirmer la restauration",
-                f"Restaurer {name} depuis la sauvegarde du {time.strftime('%d/%m/%Y %H:%M', time.localtime(backup.stat().st_mtime))} ?\\n"
+                f"Restaurer {name} depuis la sauvegarde du {time.strftime('%d/%m/%Y %H:%M', time.localtime(backup.stat().st_mtime))} ?\n"
                 "La version actuellement installée sera remplacée."):
             return
         try:
@@ -1011,7 +1011,7 @@ Categories=Utility;
             if simulation.returncode != 0:
                 messagebox.showerror(
                     "Dépendances incompatibles",
-                    "APT ne peut pas résoudre les dépendances de ce paquet sur ce Raspberry Pi.\\n\\n"
+                    "APT ne peut pas résoudre les dépendances de ce paquet sur ce Raspberry Pi.\n\n"
                     + (simulation.stderr.strip()[-1800:] or simulation.stdout.strip()[-1800:]))
                 return False
             if any(line.startswith("Remv ") for line in simulation.stdout.splitlines()):
@@ -1363,9 +1363,9 @@ Categories=Utility;
                         + ", ".join(unavailable))
                 if not messagebox.askyesno(
                         "Installer les dépendances",
-                        "Cette application demande les paquets APT suivants :\\n\\n"
+                        "Cette application demande les paquets APT suivants :\n\n"
                         + ", ".join(dependencies)
-                        + "\\n\\nIls seront installés depuis les dépôts APT déjà configurés. Continuer ?"):
+                        + "\n\nIls seront installés depuis les dépôts APT déjà configurés. Continuer ?"):
                     raise RuntimeError("Installation annulée : dépendances non installées.")
                 result = subprocess.run(
                     ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", *dependencies],
@@ -2301,7 +2301,7 @@ Categories=Utility;
             self.build_recommended_cards_batch()
             messagebox.showinfo(
                 "Catalogue communautaire",
-                f"{len(added)} nouvelle(s) application(s) importée(s).\\n"
+                f"{len(added)} nouvelle(s) application(s) importée(s).\n"
                 "Les entrées sont enregistrées localement. Les installations restent soumises "
                 "aux confirmations et contrôles habituels.")
         except Exception as error:
@@ -2328,7 +2328,7 @@ Categories=Utility;
             json.dumps(template, ensure_ascii=False, indent=2), encoding="utf-8")
         messagebox.showinfo(
             "Modèle exporté",
-            "Complète le fichier JSON puis utilise « Importer catalogue ».\\n"
+            "Complète le fichier JSON puis utilise « Importer catalogue ».\n"
             "Types autorisés : apt, flatpak, web et webapp. Les liens doivent être en HTTPS.")
 
     def show_recommended_details(self, index):
@@ -2500,7 +2500,7 @@ Categories=Utility;
             for item in reversed(entries):
                 stamp = time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(item.get("timestamp", 0)))
                 lines.append(f"{stamp} • {item.get('name', 'Application')} • {item.get('action', '')} • {item.get('status', '')} • {item.get('detail', '')}")
-            area.insert("1.0", "\\n".join(lines))
+            area.insert("1.0", "\n".join(lines))
         area.config(state="disabled")
 
     def load_more_recommended_cards(self):
@@ -2512,7 +2512,7 @@ Categories=Utility;
         model = "Modèle Raspberry Pi non identifié"
         model_path = Path("/proc/device-tree/model")
         try:
-            model = model_path.read_bytes().replace(b"\\x00", b"").decode("utf-8", "replace").strip()
+            model = model_path.read_bytes().replace(b"\x00", b"").decode("utf-8", "replace").strip()
         except OSError:
             try:
                 for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
@@ -2576,7 +2576,7 @@ Categories=Utility;
         tk.Label(dialog, text="Ton matériel détecté", bg="white", fg="#202124",
                  font=("Arial", 16, "bold")).pack(anchor="w", padx=18, pady=(16, 5))
         memory = f"{profile['memory_mb']} Mo" if profile["memory_mb"] else "Non détectée"
-        hardware = (f"{profile['model']}\\nMémoire : {memory}  •  Architecture : {profile['architecture']}\\n"
+        hardware = (f"{profile['model']}\nMémoire : {memory}  •  Architecture : {profile['architecture']}\n"
                     f"Processeurs logiques : {profile['cpu_count']}")
         tk.Label(dialog, text=hardware, bg="#f5f6f8", fg="#555555",
                  font=("Arial", 9), justify="left", anchor="w",
@@ -2594,7 +2594,7 @@ Categories=Utility;
         for app in profile_apps:
             advice = self.app_recommendation_for_device(app, profile)
             if advice == "Bonne option matérielle":
-                listing.insert(tk.END, f"• {app[0]} — charge estimée faible\\n")
+                listing.insert(tk.END, f"• {app[0]} — charge estimée faible\n")
                 shown += 1
                 if shown >= 12:
                     break
@@ -3388,7 +3388,7 @@ Categories=Utility;
         if kind == "community":
             messagebox.showinfo(
                 "Scratch Link pour Linux",
-                "Scratch ne fournit pas Scratch Link officiel pour Linux.\\n\\n"
+                "Scratch ne fournit pas Scratch Link officiel pour Linux.\n\n"
                 "Cette fiche ouvre Pyscrlink, une alternative communautaire non officielle. "
                 "Elle peut fonctionner avec certains appareils Bluetooth LE, mais son installation "
                 "demande une configuration manuelle et n’est pas garantie sur toutes les versions "
@@ -3413,9 +3413,9 @@ Categories=Utility;
                 provider = "Google" if kind == "google_webapp" else app_name
                 messagebox.showinfo(
                     "Application ajoutée",
-                    app_name + " a été ajouté comme application Web indépendante.\\n\\n"
+                    app_name + " a été ajouté comme application Web indépendante.\n\n"
                     "Un raccourci a été créé sur le bureau et dans le menu des applications. "
-                    "La connexion sera conservée dans son profil dédié.\\n\\n"
+                    "La connexion sera conservée dans son profil dédié.\n\n"
                     "Il s'agit du service Web officiel de " + provider + ", pas d'un paquet Linux natif.")
             except Exception as error:
                 messagebox.showerror("Installation impossible", str(error))
@@ -3466,8 +3466,8 @@ Categories=Utility;
                 shortcut = self.create_recommended_desktop_shortcut(app_name, target)
                 messagebox.showinfo(
                     "Raspberry Store",
-                    f"{app_name} a été installé.\\n\\n"
-                    f"Un raccourci a été ajouté sur ton bureau :\\n{shortcut}")
+                    f"{app_name} a été installé.\n\n"
+                    f"Un raccourci a été ajouté sur ton bureau :\n{shortcut}")
             else:
                 messagebox.showerror(
                     "Installation impossible",
@@ -4010,9 +4010,9 @@ Categories=Utility;
                     remote["download_url"], remote["sha256"], target)
                 messagebox.showinfo(
                     "Téléchargement vérifié",
-                    f"La version {remote['version']} de {entry['name']} a été téléchargée.\\n\\n"
-                    f"SHA-256 : {digest}\\n\\n"
-                    f"Fichier : {target}\\n\\n"
+                    f"La version {remote['version']} de {entry['name']} a été téléchargée.\n\n"
+                    f"SHA-256 : {digest}\n\n"
+                    f"Fichier : {target}\n\n"
                     "L'ancienne version n'a pas été modifiée. Tu peux maintenant installer "
                     "ce ZIP depuis l'onglet d'installation.")
             except Exception as error:
@@ -4094,7 +4094,7 @@ Categories=Utility;
             messagebox.showinfo(
                 "Mise à jour réussie",
                 name + " a été mise à jour. Une sauvegarde de la version précédente "
-                "est conservée dans :\\n" + str(backup_folder))
+                "est conservée dans :\n" + str(backup_folder))
             self.check_updates()
             self.refresh_icons()
         except Exception as error:
@@ -4170,7 +4170,7 @@ Categories=Utility;
                                  count=1, flags=re.M)
             else:
                 content = content.replace("[Desktop Entry]",
-                                          "[Desktop Entry]\\n" + icon_line, 1)
+                                          "[Desktop Entry]\n" + icon_line, 1)
             shortcut.write_text(content, encoding="utf-8")
             shortcut.chmod(0o755)
             messagebox.showinfo("Raspberry Store", "Icône modifiée pour " + name + " !")
