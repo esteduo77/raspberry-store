@@ -1361,7 +1361,7 @@ Categories=Utility;
                             header = stream.read(20)
                     except Exception:
                         continue
-                    if len(header) >= 20 and header[:4] == b"\\x7fELF":
+                    if len(header) >= 20 and header[:4] == bytes([127]) + b"ELF":
                         machine = int.from_bytes(header[18:20], "little")
                         native_candidates.append((path, machine))
                 candidates = [("Python", path, None) for path in python_candidates]
@@ -1376,12 +1376,12 @@ Categories=Utility;
                 if len(arm_candidates) == 1:
                     selected = arm_candidates[0]
                 else:
-                    choices = "\\n".join(
+                    choices = "\n".join(
                         f"{index + 1}. {kind} — {path}" for index, (kind, path, _) in enumerate(arm_candidates))
                     answer = simpledialog.askinteger(
                         "Choisir le programme à lancer",
-                        "Plusieurs points d'entrée ont été trouvés :\\n\\n" + choices
-                        + "\\n\\nEntre le numéro du programme principal :",
+                        "Plusieurs points d'entrée ont été trouvés :\n\n" + choices
+                        + "\n\nEntre le numéro du programme principal :",
                         parent=self.root, minvalue=1, maxvalue=len(arm_candidates))
                     if answer is None:
                         raise RuntimeError("Installation annulée.")
@@ -1403,14 +1403,14 @@ Categories=Utility;
                 if kind == "Linux ARM64":
                     target_entry.chmod(target_entry.stat().st_mode | 0o755)
                     launch_code = (
-                        "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
-                        "app = Path(__file__).resolve().parent\\n"
-                        f"subprocess.Popen([str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\\n")
+                        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport subprocess\n"
+                        "app = Path(__file__).resolve().parent\n"
+                        f"subprocess.Popen([str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\n")
                 else:
                     launch_code = (
-                        "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess, sys\\n"
-                        "app = Path(__file__).resolve().parent\\n"
-                        f"subprocess.Popen([sys.executable, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\\n")
+                        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport subprocess, sys\n"
+                        "app = Path(__file__).resolve().parent\n"
+                        f"subprocess.Popen([sys.executable, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\n")
                 launcher = destination / "lancer.py"
                 launcher.write_text(launch_code, encoding="utf-8")
                 launcher.chmod(0o755)
@@ -1428,8 +1428,8 @@ Categories=Utility;
             if not quiet:
                 messagebox.showinfo(
                     "Raspberry Store",
-                    f"{name} a été ajoutée comme application {kind}.\\n"
-                    f"Point d'entrée : {entrypoint}\\n\\n"
+                    f"{name} a été ajoutée comme application {kind}.\n"
+                    f"Point d'entrée : {entrypoint}\n\n"
                     "Le programme ne sera lancé qu'après un clic sur son raccourci. "
                     "Vérifie que la source du ZIP est fiable avant de l'ouvrir.")
             self.refresh_icons()
