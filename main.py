@@ -1506,6 +1506,8 @@ Categories=Utility;
                 "archive_sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
                 "installed_tree_sha256": directory_sha256(destination),
             })
+            if native_manifest.get("dependencies"):
+                metadata["dependencies"] = native_manifest["dependencies"]
             (destination / "application.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
             desktop_shortcut(name, destination, app_id, icon="application-x-executable")
@@ -1657,6 +1659,8 @@ Categories=Utility;
                         "archive_sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
                         "installed_tree_sha256": directory_sha256(native_root),
                     })
+                    if native_manifest.get("dependencies"):
+                        native_metadata["dependencies"] = native_manifest["dependencies"]
                     (native_root / "application.json").write_text(
                         json.dumps(native_metadata, ensure_ascii=False, indent=2), encoding="utf-8")
                     desktop_shortcut(name, native_root, app_id, icon="application-x-executable")
