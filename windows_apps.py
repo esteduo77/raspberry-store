@@ -29,79 +29,109 @@ def wine_apt_candidate(output):
 
 
 def install_wine(root):
-    """Installe Wine depuis les dépôts APT déjà configurés, après simulation et accord."""
+    """Installe Box64 et Wine x86-64 uniquement si les dépôts APT les fournissent."""
     if platform.machine().lower() not in ("aarch64", "arm64"):
         messagebox.showerror(
             "Wine",
-            "Cette installation est prévue pour Raspberry Pi OS 64 bits (ARM64).")
+            "Cette installation Box64 est réservée à Raspberry Pi OS 64 bits (ARM64).")
         return False
-    if find_wine():
-        messagebox.showinfo("Wine", "Wine est déjà installé et accessible dans le PATH.")
+
+    box64 = shutil.which("box64")
+    wine = find_wine()
+    if box64 and wine:
+        messagebox.showinfo(
+            "Wine prêt",
+            "Box64 et Wine sont déjà accessibles. Tu peux essayer d'installer un programme Windows.")
         return True
-    if not shutil.which("apt-cache") or not shutil.which("apt-get") or not shutil.which("pkexec"):
+
+    required_tools = ("apt-cache", "apt-get", "dpkg", "pkexec")
+    if any(not shutil.which(tool) for tool in required_tools):
         messagebox.showerror(
             "Wine",
-            "Les outils APT ou pkexec sont indisponibles. Vérifie que Raspberry Pi OS est à jour.")
+            "APT, dpkg ou pkexec est indisponible. Aucun changement n'a été effectué.")
         return False
+
     try:
-        policy = subprocess.run(
-            ["apt-cache", "policy", "wine"], capture_output=True,
-            text=True, timeout=20, check=True)
-        candidate = wine_apt_candidate(policy.stdout)
-        if not candidate:
+        foreign = subprocess.run(
+            ["dpkg", "--print-foreign-architectures"],
+            capture_output=True, text=True, timeout=15, check=True).stdout.split()
+        if "amd64" not in foreign:
             messagebox.showwarning(
-                "Wine indisponible",
-                "Aucun paquet Wine candidat n'est disponible dans les dépôts APT configurés. "
-                "Raspberry Store ne va pas ajouter de dépôt tiers automatiquement. "
-                "Vérifie les dépôts et les listes de paquets de Raspberry Pi OS.")
+                "Préparation nécessaire",
+                "L'architecture amd64 n'est pas activée dans APT. "
+                "Raspberry Store ne modifie pas automatiquement les architectures du système. "
+                "Aucun paquet n'a été installé.")
             return False
+
+        packages = ("box64", "wine64:amd64")
+        unavailable = []
+        versions = []
+        for package in packages:
+            policy = subprocess.run(
+                ["apt-cache", "policy", package],
+                capture_output=True, text=True, timeout=20, check=True)
+            candidate = wine_apt_candidate(policy.stdout)
+            if not candidate:
+                unavailable.append(package)
+            else:
+                versions.append(package + " (" + candidate + ")")
+
+        if unavailable:
+            messagebox.showwarning(
+                "Wine indisponible dans les dépôts",
+                "Paquet(s) sans version candidate : " + ", ".join(unavailable) + ".\\n\\n"
+                "Raspberry Store n'ajoute aucun dépôt tiers et n'exécute aucun script externe. "
+                "Aucun changement n'a été effectué.")
+            return False
+
         simulation = subprocess.run(
-            ["apt-get", "-s", "install", "--no-install-recommends", "wine"],
-            capture_output=True, text=True, timeout=45)
+            ["apt-get", "-s", "install", "--no-install-recommends", *packages],
+            capture_output=True, text=True, timeout=60)
         if simulation.returncode != 0:
-            details = (simulation.stderr or simulation.stdout)[-1800:]
+            details = (simulation.stderr or simulation.stdout)[-1400:]
             messagebox.showerror(
                 "Installation Wine impossible",
-                "APT ne peut pas résoudre les dépendances de Wine. Aucun paquet n'a été installé.\\n\\n"
+                "APT ne peut pas résoudre les dépendances. Aucun paquet n'a été installé.\\n\\n"
                 + details)
             return False
-        if re.search(r"^Remv\s", simulation.stdout, re.MULTILINE):
+        if re.search(r"^Remv\\s", simulation.stdout, re.MULTILINE):
             messagebox.showerror(
                 "Installation Wine bloquée",
-                "La simulation APT prévoit de supprimer des paquets existants. "
+                "La simulation prévoit de supprimer des paquets existants. "
                 "Pour protéger le système, Raspberry Store annule l'installation.")
             return False
+
         if not messagebox.askyesno(
-            "Installer Wine",
-            "Paquet disponible : wine (" + candidate + ").\\n\\n"
-            "APT installera Wine et ses dépendances depuis les dépôts déjà configurés. "
-            "La simulation ne prévoit aucune suppression de paquet.\\n\\n"
-            "L'installation peut prendre plusieurs minutes. Continuer ?"):
+            "Installer Wine + Box64",
+            "Paquets proposés : " + ", ".join(versions) + ".\\n\\n"
+            "APT installera ces paquets et leurs dépendances depuis les dépôts déjà configurés. "
+            "La simulation ne prévoit aucune suppression. Continuer ?"):
             return False
+
         result = subprocess.run(
-            ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", "wine"],
+            ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", *packages],
             timeout=900)
         if result.returncode != 0:
             messagebox.showerror(
-                "Installation Wine inachevée",
+                "Installation inachevée",
                 "APT n'a pas terminé l'installation. Vérifie le gestionnaire de paquets puis réessaie.")
             return False
-        if not find_wine():
+
+        if not shutil.which("box64") or not find_wine():
             messagebox.showwarning(
-                "Wine installé, commande introuvable",
-                "APT a terminé, mais la commande wine n'est pas encore accessible dans le PATH. "
-                "Redémarre Raspberry Store et vérifie l'installation.")
+                "Vérification incomplète",
+                "APT a terminé, mais Box64 ou Wine reste introuvable dans le PATH. "
+                "Redémarre Raspberry Store et vérifie les paquets installés.")
             return False
+
         messagebox.showinfo(
             "Wine installé",
-            "Wine est maintenant disponible. Attention : Wine ne traduit pas à lui seul "
-            "le code x86/x64 vers ARM. Certains programmes Windows peuvent nécessiter "
-            "une couche de traduction CPU supplémentaire et ne fonctionneront pas tous.")
+            "Box64 et Wine sont accessibles. La compatibilité reste variable : "
+            "tous les programmes Windows ne fonctionneront pas sur Raspberry Pi.")
         return True
     except (OSError, subprocess.SubprocessError) as error:
         messagebox.showerror("Installation Wine impossible", str(error))
         return False
-
 
 def find_wine():
     return shutil.which("wine") or shutil.which("wine64")
