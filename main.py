@@ -2504,6 +2504,109 @@ Categories=Utility;
         if self._recommended_build_index < len(self.recommended_apps):
             self.build_recommended_cards_batch()
 
+    def _review_key(self, app):
+        name, description, kind, target, logo = app
+        raw = (name.casefold().strip() + "|" + kind + "|" + str(target).casefold()).encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()[:24]
+
+    def read_app_reviews(self):
+        path = BASE / "avis-applications.json"
+        if not path.exists():
+            return {}
+        try:
+            if path.stat().st_size > 2 * 1024 * 1024:
+                return {}
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("schema_version") != 1:
+                return {}
+            reviews = data.get("reviews", {})
+            return reviews if isinstance(reviews, dict) else {}
+        except (OSError, ValueError, json.JSONDecodeError):
+            return {}
+
+    def app_review_summary(self, app):
+        entries = self.read_app_reviews().get(self._review_key(app), [])
+        valid = [item for item in entries if isinstance(item, dict)
+                 and isinstance(item.get("rating"), int) and 1 <= item["rating"] <= 5]
+        if not valid:
+            return "Aucun avis"
+        average = sum(item["rating"] for item in valid) / len(valid)
+        return f"★ {average:.1f}/5  •  {len(valid)} avis locaux"
+
+    def show_app_reviews(self, index):
+        if index < 0 or index >= len(self.recommended_apps):
+            return
+        app = self.recommended_apps[index]
+        name = app[0]
+        all_reviews = self.read_app_reviews()
+        entries = all_reviews.get(self._review_key(app), [])
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Notes et avis — " + name)
+        dialog.geometry("520x440")
+        dialog.minsize(420, 320)
+        dialog.transient(self.root)
+        dialog.configure(bg="white")
+        tk.Label(dialog, text=name, bg="white", fg="#202124",
+                 font=("Arial", 16, "bold"), wraplength=470).pack(anchor="w", padx=18, pady=(16, 5))
+        valid = [item for item in entries if isinstance(item, dict)
+                 and isinstance(item.get("rating"), int) and 1 <= item["rating"] <= 5]
+        average = sum(item["rating"] for item in valid) / len(valid) if valid else 0
+        summary = f"★ {average:.1f}/5 — {len(valid)} avis enregistrés sur cet appareil" if valid else "Pas encore d'avis sur cet appareil."
+        tk.Label(dialog, text=summary, bg="white", fg="#e52535",
+                 font=("Arial", 10, "bold")).pack(anchor="w", padx=18, pady=(0, 10))
+        listing = tk.Text(dialog, wrap="word", height=12, bg="#f5f6f8",
+                          relief="flat", font=("Arial", 9), padx=10, pady=8)
+        listing.pack(fill="both", expand=True, padx=18, pady=5)
+        if valid:
+            for item in reversed(valid[-50:]):
+                listing.insert(tk.END, f"★ {item['rating']}/5\n{item.get('text', '') or 'Aucun commentaire.'}\n\n")
+        else:
+            listing.insert("1.0", "Aucun avis pour le moment.")
+        listing.config(state="disabled")
+        def add_review():
+            rating = simpledialog.askinteger(
+                "Noter " + name, "Quelle note donnes-tu à cette application ? (1 à 5 étoiles)",
+                parent=dialog, minvalue=1, maxvalue=5)
+            if rating is None:
+                return
+            comment = simpledialog.askstring(
+                "Ton avis", "Commentaire facultatif (500 caractères maximum) :",
+                parent=dialog)
+            if comment is None:
+                comment = ""
+            comment = comment.strip()
+            if len(comment) > 500:
+                messagebox.showerror("Avis trop long", "Le commentaire est limité à 500 caractères.", parent=dialog)
+                return
+            fresh = self.read_app_reviews()
+            key = self._review_key(app)
+            records = fresh.setdefault(key, [])
+            # Une seule note locale par application : un nouvel avis remplace le précédent.
+            records[:] = [item for item in records if not (isinstance(item, dict) and item.get("device_local") == "local")]
+            records.append({"rating": rating, "text": comment, "device_local": "local",
+                            "date": time.strftime("%Y-%m-%d")})
+            try:
+                (BASE / "avis-applications.json").write_text(
+                    json.dumps({"schema_version": 1, "reviews": fresh},
+                               ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError as error:
+                messagebox.showerror("Enregistrement impossible", str(error), parent=dialog)
+                return
+            dialog.destroy()
+            self.show_app_reviews(index)
+            self.refresh_recommended_review_labels()
+        tk.Button(dialog, text="Donner / modifier mon avis",
+                  command=add_review, bg="#e52535", fg="white",
+                  activebackground="#c91d2b", relief="flat",
+                  font=("Arial", 10, "bold"), padx=12, pady=8).pack(pady=(8, 14))
+
+    def refresh_recommended_review_labels(self):
+        for card, searchable_text, card_category in getattr(self, "recommended_card_entries", []):
+            index = getattr(card, "_recommended_app_index", None)
+            label = getattr(card, "_review_summary_label", None)
+            if index is not None and label is not None:
+                label.config(text=self.app_review_summary(self.recommended_apps[index]))
+
     def build_recommended_cards_batch(self):
         """Construit seulement 8 cartes par demande, au lieu de créer tout le catalogue."""
         start = self._recommended_build_index
@@ -2539,13 +2642,20 @@ Categories=Utility;
                 font=("Arial", 8), anchor="w", justify="left",
                 wraplength=230
             ).grid(row=2, column=0, columnspan=3,
-                   sticky="ew", padx=11, pady=(0, 8))
+                   sticky="ew", padx=11, pady=(0, 5))
+            review_summary = tk.Label(
+                card, text=self.app_review_summary(self.recommended_apps[index]),
+                bg="white", fg="#b7791f", font=("Arial", 8, "bold"), anchor="w")
+            review_summary.grid(row=3, column=0, columnspan=3, sticky="w", padx=11, pady=(0, 5))
+            card._recommended_app_index = index
+            card._review_summary_label = review_summary
             action = "Ouvrir" if kind in ("web", "local") else "Installer"
             actions = tk.Frame(card, bg="white")
-            actions.grid(row=3, column=0, columnspan=3,
+            actions.grid(row=4, column=0, columnspan=3,
                          sticky="ew", padx=10, pady=(0, 9))
             actions.grid_columnconfigure(0, weight=1)
             actions.grid_columnconfigure(1, weight=1)
+            actions.grid_columnconfigure(2, weight=1)
             tk.Button(
                 actions, text=action, command=partial(self.install_recommended, index),
                 bg="#e52535", fg="white", activebackground="#c91d2b",
@@ -2555,7 +2665,12 @@ Categories=Utility;
             tk.Button(
                 actions, text="Détails", command=partial(self.show_recommended_details, index),
                 font=("Arial", 9), relief="solid", bd=1, padx=8, pady=5
-            ).grid(row=0, column=1, sticky="ew", padx=(3, 0))
+            ).grid(row=0, column=1, sticky="ew", padx=3)
+            tk.Button(
+                actions, text="Notes & avis",
+                command=partial(self.show_app_reviews, index),
+                font=("Arial", 9), relief="solid", bd=1, padx=6, pady=5
+            ).grid(row=0, column=2, sticky="ew", padx=(3, 0))
             searchable = (app_name + " " + description + " " + kind + " " +
                           target + " " + category).casefold()
             self.recommended_card_entries.append((card, searchable, category))
