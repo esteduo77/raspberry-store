@@ -33,6 +33,14 @@ else
 fi
 mv "$APP_DIR/catalog_intelligence.py.tmp" "$APP_DIR/catalog_intelligence.py"
 
+# Installateur Windows via Wine (module chargé uniquement pour les fichiers EXE/MSI).
+if command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 "$REPO_RAW/windows_apps.py" -o "$APP_DIR/windows_apps.py.tmp"
+else
+  wget -O "$APP_DIR/windows_apps.py.tmp" "$REPO_RAW/windows_apps.py"
+fi
+mv "$APP_DIR/windows_apps.py.tmp" "$APP_DIR/windows_apps.py"
+
 echo "Installation de l'icône Raspberry Store..."
 if command -v curl >/dev/null 2>&1; then
   curl -fL --retry 3 "$REPO_RAW/assets/raspberry-store-icon.svg" -o "$APP_DIR/raspberry-store-icon.svg"
