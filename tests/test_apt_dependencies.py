@@ -34,7 +34,7 @@ class AptDependencyInstallerTests(unittest.TestCase):
     def test_rejects_unavailable_package(self):
         missing = subprocess.CompletedProcess([], 100, "", "not found")
         with patch("main.subprocess.run", return_value=missing):
-            with self.assertRaisesRegex(RuntimeError, "absent des dépôts"):
+            with self.assertRaisesRegex(RuntimeError, "dépôts APT configurés"):
                 self.store.install_declared_apt_dependencies(["package-one"])
 
     def test_rejects_plan_that_removes_installed_packages(self):
