@@ -840,6 +840,25 @@ class RaspberryStore:
                     metadata = {}
             if metadata.get("id") not in (None, app_id):
                 raise ValueError("L'identifiant de l'application ne correspond pas au dossier.")
+            dependents = []
+            for other_folder in APPS.iterdir():
+                if not other_folder.is_dir() or other_folder.resolve() == safe_folder:
+                    continue
+                other_metadata_file = other_folder / "application.json"
+                if not other_metadata_file.is_file():
+                    continue
+                try:
+                    other_metadata = json.loads(other_metadata_file.read_text(encoding="utf-8"))
+                    required = other_metadata.get("app_dependencies", [])
+                    if app_id in required or name in required:
+                        dependents.append(other_metadata.get("name", other_folder.name))
+                except (OSError, json.JSONDecodeError):
+                    continue
+            if dependents:
+                raise RuntimeError(
+                    "Désinstallation bloquée : ces applications dépendent de "
+                    + name + " : " + ", ".join(dependents)
+                    + ". Désinstalle d'abord les applications dépendantes.")
             shortcut_names = {
                 f"Raspberry-Store-{app_id}.desktop",
                 f"raspberry-store-{app_id}.desktop"
@@ -1201,6 +1220,18 @@ Categories=Utility;
                             if isinstance(value, str) and len(value) > 300:
                                 raise ValueError(
                                     f"Le champ « {field} » du manifeste est trop long.")
+                        app_dependencies = raw_manifest.get("app_dependencies", [])
+                        if (not isinstance(app_dependencies, list) or len(app_dependencies) > 30
+                                or any(not isinstance(item, str) for item in app_dependencies)):
+                            raise ValueError("app_dependencies doit être une liste de 30 identifiants ou noms maximum.")
+                        normalized_app_dependencies = []
+                        for dependency in app_dependencies:
+                            dependency = dependency.strip()
+                            if not dependency or len(dependency) > 100 or any(ord(ch) < 32 for ch in dependency):
+                                raise ValueError("Identifiant ou nom d'application dépendante invalide.")
+                            if dependency not in normalized_app_dependencies:
+                                normalized_app_dependencies.append(dependency)
+                        raw_manifest["app_dependencies"] = normalized_app_dependencies
                         dependencies = raw_manifest.get("dependencies", [])
                         if (not isinstance(dependencies, list) or len(dependencies) > 30
                                 or any(not isinstance(package, str) for package in dependencies)):
@@ -1251,6 +1282,29 @@ Categories=Utility;
                         target.parent.mkdir(parents=True, exist_ok=True)
                         with archive.open(item) as input_file, target.open("wb") as output_file:
                             shutil.copyfileobj(input_file, output_file)
+
+            # Vérifier les dépendances entre applications déjà gérées par le Store.
+            app_dependencies = manifest_data.get("app_dependencies", [])
+            if app_dependencies:
+                installed = {}
+                for installed_folder in APPS.iterdir():
+                    metadata_file = installed_folder / "application.json"
+                    if not installed_folder.is_dir() or not metadata_file.is_file():
+                        continue
+                    try:
+                        installed_metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+                        installed_id = str(installed_metadata.get("id") or installed_folder.name)
+                        installed_name = str(installed_metadata.get("name") or installed_folder.name)
+                        installed[installed_id] = installed_name
+                        installed[installed_name.casefold()] = installed_id
+                    except (OSError, json.JSONDecodeError):
+                        continue
+                missing = [dependency for dependency in app_dependencies
+                           if dependency not in installed and dependency.casefold() not in installed]
+                if missing:
+                    raise RuntimeError(
+                        "Applications requises manquantes : " + ", ".join(missing)
+                        + ". Installe-les d'abord depuis Raspberry Store, puis relance l'installation.")
 
             # Les dépendances déclarées sont des noms de paquets APT uniquement.
             # Aucun script, commande shell ou dépôt tiers n'est exécuté automatiquement.
@@ -1316,6 +1370,8 @@ Categories=Utility;
             metadata["archive_sha256"] = hashlib.sha256(Path(source).read_bytes()).hexdigest()
             if dependencies:
                 metadata["dependencies"] = dependencies
+            if app_dependencies:
+                metadata["app_dependencies"] = app_dependencies
             metadata["entrypoint"] = str(best_candidates[0].relative_to(app_root)) if app_root.parts else str(best_candidates[0])
             if description:
                 metadata["description"] = description
