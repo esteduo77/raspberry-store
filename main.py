@@ -1226,6 +1226,12 @@ Categories=Utility;
         destination.mkdir(parents=True)
         target = destination / source.name
         shutil.copy2(source, target)
+        metadata = {
+            "id": app_id, "name": name, "kind": "python",
+            "filename": source.name, "installed_at": int(time.time())
+        }
+        (destination / "application.json").write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
         selected_icon = self.choose_application_icon(name, source.parent)
         if selected_icon == "applications-internet":
             selected_icon = "applications-python"
@@ -1244,6 +1250,12 @@ Categories=Utility;
         destination.mkdir(parents=True)
         target = destination / source.name
         shutil.copy2(source, target)
+        metadata = {
+            "id": app_id, "name": name, "kind": "shell",
+            "filename": source.name, "installed_at": int(time.time())
+        }
+        (destination / "application.json").write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
         selected_icon = self.choose_application_icon(name, source.parent, destination)
         if selected_icon == "applications-internet":
             selected_icon = "utilities-terminal"
