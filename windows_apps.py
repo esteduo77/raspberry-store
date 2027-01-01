@@ -28,6 +28,11 @@ def wine_apt_candidate(output):
     return candidate if candidate not in ("(none)", "(unknown)") else None
 
 
+def wine_install_plan_is_safe(output):
+    """Refuse une simulation APT qui prévoit de retirer des paquets."""
+    return not re.search(r"^Remv\\s", output, re.MULTILINE)
+
+
 def install_wine(root):
     """Installe Box64 et Wine x86-64 uniquement si les dépôts APT les fournissent."""
     if platform.machine().lower() not in ("aarch64", "arm64"):
@@ -37,8 +42,7 @@ def install_wine(root):
         return False
 
     box64 = shutil.which("box64")
-    wine = find_wine()
-    if box64 and wine:
+    if box64 and find_wine():
         messagebox.showinfo(
             "Wine prêt",
             "Box64 et Wine sont déjà accessibles. Tu peux essayer d'installer un programme Windows.")
@@ -79,7 +83,7 @@ def install_wine(root):
         if unavailable:
             messagebox.showwarning(
                 "Wine indisponible dans les dépôts",
-                "Paquet(s) sans version candidate : " + ", ".join(unavailable) + ".\\n\\n"
+                "Paquet(s) sans version candidate : " + ", ".join(unavailable) + ".\n\n"
                 "Raspberry Store n'ajoute aucun dépôt tiers et n'exécute aucun script externe. "
                 "Aucun changement n'a été effectué.")
             return False
@@ -91,10 +95,10 @@ def install_wine(root):
             details = (simulation.stderr or simulation.stdout)[-1400:]
             messagebox.showerror(
                 "Installation Wine impossible",
-                "APT ne peut pas résoudre les dépendances. Aucun paquet n'a été installé.\\n\\n"
+                "APT ne peut pas résoudre les dépendances. Aucun paquet n'a été installé.\n\n"
                 + details)
             return False
-        if re.search(r"^Remv\\s", simulation.stdout, re.MULTILINE):
+        if re.search(r"^Remv\s", simulation.stdout, re.MULTILINE):
             messagebox.showerror(
                 "Installation Wine bloquée",
                 "La simulation prévoit de supprimer des paquets existants. "
@@ -103,7 +107,7 @@ def install_wine(root):
 
         if not messagebox.askyesno(
             "Installer Wine + Box64",
-            "Paquets proposés : " + ", ".join(versions) + ".\\n\\n"
+            "Paquets proposés : " + ", ".join(versions) + ".\n\n"
             "APT installera ces paquets et leurs dépendances depuis les dépôts déjà configurés. "
             "La simulation ne prévoit aucune suppression. Continuer ?"):
             return False
