@@ -30,7 +30,7 @@ def wine_apt_candidate(output):
 
 def wine_install_plan_is_safe(output):
     """Refuse une simulation APT qui prévoit de retirer des paquets."""
-    return not re.search(r"^Remv\\s", output, re.MULTILINE)
+    return not re.search(r"^Remv\s", output, re.MULTILINE)
 
 
 def install_wine(root):
@@ -98,7 +98,7 @@ def install_wine(root):
                 "APT ne peut pas résoudre les dépendances. Aucun paquet n'a été installé.\n\n"
                 + details)
             return False
-        if re.search(r"^Remv\s", simulation.stdout, re.MULTILINE):
+        if not wine_install_plan_is_safe(simulation.stdout):
             messagebox.showerror(
                 "Installation Wine bloquée",
                 "La simulation prévoit de supprimer des paquets existants. "
@@ -144,11 +144,15 @@ def find_wine():
 def system_problem():
     if platform.machine().lower() not in ("aarch64", "arm64"):
         return "Les applications Windows via Wine nécessitent ici Raspberry Pi OS 64 bits (ARM64)."
+    if not shutil.which("box64"):
+        return (
+            "Box64 est introuvable. Utilise le bouton « Installer Wine + Box64 » dans l'onglet "
+            "Installation pour vérifier les paquets compatibles."
+        )
     if not find_wine():
         return (
-            "Wine est introuvable. Installe d'abord une version de Wine compatible ARM64 "
-            "depuis une source fiable, puis relance Raspberry Store.\n\n"
-            "Raspberry Store ne modifie pas les paramètres de démarrage du Raspberry Pi."
+            "Wine est introuvable. Utilise le bouton « Installer Wine + Box64 » dans l'onglet "
+            "Installation, puis relance Raspberry Store."
         )
     return None
 
