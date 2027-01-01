@@ -7,6 +7,7 @@ Le module ne télécharge pas et n'installe pas Wine.
 import json
 import os
 import platform
+import re
 import shutil
 import struct
 import subprocess
@@ -17,6 +18,89 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 MACHINES = {0x14C: "x86 (32 bits)", 0x8664: "x64", 0xAA64: "ARM64"}
+
+
+
+def wine_apt_candidate(output):
+    """Lit la version Candidate renvoyée par apt-cache policy."""
+    match = re.search(r"^\\s*Candidate:\\s*(\\S+)", output, re.MULTILINE)
+    candidate = match.group(1) if match else "(none)"
+    return candidate if candidate not in ("(none)", "(unknown)") else None
+
+
+def install_wine(root):
+    """Installe Wine depuis les dépôts APT déjà configurés, après simulation et accord."""
+    if platform.machine().lower() not in ("aarch64", "arm64"):
+        messagebox.showerror(
+            "Wine",
+            "Cette installation est prévue pour Raspberry Pi OS 64 bits (ARM64).")
+        return False
+    if find_wine():
+        messagebox.showinfo("Wine", "Wine est déjà installé et accessible dans le PATH.")
+        return True
+    if not shutil.which("apt-cache") or not shutil.which("apt-get") or not shutil.which("pkexec"):
+        messagebox.showerror(
+            "Wine",
+            "Les outils APT ou pkexec sont indisponibles. Vérifie que Raspberry Pi OS est à jour.")
+        return False
+    try:
+        policy = subprocess.run(
+            ["apt-cache", "policy", "wine"], capture_output=True,
+            text=True, timeout=20, check=True)
+        candidate = wine_apt_candidate(policy.stdout)
+        if not candidate:
+            messagebox.showwarning(
+                "Wine indisponible",
+                "Aucun paquet Wine candidat n'est disponible dans les dépôts APT configurés. "
+                "Raspberry Store ne va pas ajouter de dépôt tiers automatiquement. "
+                "Vérifie les dépôts et les listes de paquets de Raspberry Pi OS.")
+            return False
+        simulation = subprocess.run(
+            ["apt-get", "-s", "install", "--no-install-recommends", "wine"],
+            capture_output=True, text=True, timeout=45)
+        if simulation.returncode != 0:
+            details = (simulation.stderr or simulation.stdout)[-1800:]
+            messagebox.showerror(
+                "Installation Wine impossible",
+                "APT ne peut pas résoudre les dépendances de Wine. Aucun paquet n'a été installé.\\n\\n"
+                + details)
+            return False
+        if re.search(r"^Remv\\s", simulation.stdout, re.MULTILINE):
+            messagebox.showerror(
+                "Installation Wine bloquée",
+                "La simulation APT prévoit de supprimer des paquets existants. "
+                "Pour protéger le système, Raspberry Store annule l'installation.")
+            return False
+        if not messagebox.askyesno(
+            "Installer Wine",
+            "Paquet disponible : wine (" + candidate + ").\\n\\n"
+            "APT installera Wine et ses dépendances depuis les dépôts déjà configurés. "
+            "La simulation ne prévoit aucune suppression de paquet.\\n\\n"
+            "L'installation peut prendre plusieurs minutes. Continuer ?"):
+            return False
+        result = subprocess.run(
+            ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", "wine"],
+            timeout=900)
+        if result.returncode != 0:
+            messagebox.showerror(
+                "Installation Wine inachevée",
+                "APT n'a pas terminé l'installation. Vérifie le gestionnaire de paquets puis réessaie.")
+            return False
+        if not find_wine():
+            messagebox.showwarning(
+                "Wine installé, commande introuvable",
+                "APT a terminé, mais la commande wine n'est pas encore accessible dans le PATH. "
+                "Redémarre Raspberry Store et vérifie l'installation.")
+            return False
+        messagebox.showinfo(
+            "Wine installé",
+            "Wine est maintenant disponible. Attention : Wine ne traduit pas à lui seul "
+            "le code x86/x64 vers ARM. Certains programmes Windows peuvent nécessiter "
+            "une couche de traduction CPU supplémentaire et ne fonctionneront pas tous.")
+        return True
+    except (OSError, subprocess.SubprocessError) as error:
+        messagebox.showerror("Installation Wine impossible", str(error))
+        return False
 
 
 def find_wine():
