@@ -13,7 +13,7 @@ class WindowsAppsTests(unittest.TestCase):
             header = bytearray(64)
             header[:2] = b'MZ'
             struct.pack_into('<I', header, 0x3C, 64)
-            executable.write_bytes(bytes(header) + b'PE\\0\\0' + struct.pack('<H', 0x8664))
+            executable.write_bytes(bytes(header) + b'PE\0\0' + struct.pack('<H', 0x8664))
             self.assertEqual(windows_apps.exe_architecture(executable), 'x64')
 
     def test_rejects_non_pe_file(self):
