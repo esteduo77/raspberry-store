@@ -867,6 +867,55 @@ class RaspberryStore:
         except Exception as error:
             messagebox.showerror("Restauration impossible", str(error))
 
+    def get_app_uninstaller(self, metadata):
+        """Retourne un désinstallateur dédié au type d'installation."""
+        kind = str(metadata.get("kind") or "managed").lower()
+        uninstallers = {
+            "appimage": self.uninstall_appimage,
+            "webapp": self.uninstall_managed_files,
+            "google_webapp": self.uninstall_managed_files,
+            "zip": self.uninstall_managed_files,
+            "python": self.uninstall_managed_files,
+            "shell": self.uninstall_managed_files,
+            "managed": self.uninstall_managed_files,
+        }
+        # Les anciens paquets ZIP utilisent parfois le type webapp ou un type absent.
+        return uninstallers.get(kind, self.uninstall_managed_files if not kind else None)
+
+    def _remove_managed_shortcuts(self, app_id):
+        shortcut_names = {
+            f"Raspberry-Store-{app_id}.desktop",
+            f"raspberry-store-{app_id}.desktop"
+        }
+        for shortcut_dir in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
+            for shortcut_name in shortcut_names:
+                candidate = shortcut_dir / shortcut_name
+                if candidate.is_file() and candidate.is_relative_to(shortcut_dir):
+                    candidate.unlink()
+
+    def uninstall_managed_files(self, folder, app_id, name):
+        """Retire les fichiers privés d'une application gérée, sans toucher aux données externes."""
+        folder = Path(folder).resolve()
+        if folder.parent != APPS.resolve() or folder == APPS.resolve():
+            raise ValueError("Dossier d'application non autorisé.")
+        self._remove_managed_shortcuts(app_id)
+        shutil.rmtree(folder)
+
+    def uninstall_appimage(self, folder, app_id, name):
+        """Désinstallateur AppImage : retire le binaire copié et les métadonnées gérées."""
+        folder = Path(folder).resolve()
+        if folder.parent != APPS.resolve() or folder == APPS.resolve():
+            raise ValueError("Dossier AppImage non autorisé.")
+        metadata_file = folder / "application.json"
+        metadata = json.loads(metadata_file.read_text(encoding="utf-8")) if metadata_file.is_file() else {}
+        filename = metadata.get("filename")
+        if filename:
+            candidate = (folder / str(filename)).resolve()
+            if candidate.parent != folder or not candidate.is_file():
+                raise ValueError("Le fichier AppImage enregistré est invalide.")
+        self._remove_managed_shortcuts(app_id)
+        shutil.rmtree(folder)
+
     def remove_selected_app(self):
         selection = self.apps_list.curselection()
         if not selection:
@@ -913,16 +962,11 @@ class RaspberryStore:
                     "Désinstallation bloquée : ces applications dépendent de "
                     + name + " : " + ", ".join(dependents)
                     + ". Désinstalle d'abord les applications dépendantes.")
-            shortcut_names = {
-                f"Raspberry-Store-{app_id}.desktop",
-                f"raspberry-store-{app_id}.desktop"
-            }
-            for shortcut_dir in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
-                for shortcut_name in shortcut_names:
-                    candidate = shortcut_dir / shortcut_name
-                    if candidate.is_file() and candidate.is_relative_to(shortcut_dir):
-                        candidate.unlink()
-            shutil.rmtree(safe_folder)
+            uninstaller = self.get_app_uninstaller(metadata)
+            if uninstaller is None:
+                raise RuntimeError(
+                    "Aucun désinstallateur sûr n'est disponible pour ce type d'application.")
+            uninstaller(safe_folder, app_id, name)
             self.refresh_installed_apps()
             self.refresh_icons()
             self.install_status.config(text="Désinstallation complète : " + name, fg="#16833b")
