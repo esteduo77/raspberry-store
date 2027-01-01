@@ -250,7 +250,8 @@ def version_key(value):
     """Compare simplement les versions numériques séparées par des points."""
     if not isinstance(value, str) or not re.fullmatch(r"\d+(?:\.\d+){0,5}", value.strip()):
         raise ValueError("Version invalide : utilise par exemple 1.2.3.")
-    return tuple(int(part) for part in value.strip().split("."))
+    parts = tuple(int(part) for part in value.strip().split("."))
+    return parts + (0,) * (6 - len(parts))
 
 
 def read_update_manifest(url):
@@ -3419,6 +3420,7 @@ Categories=Utility;
             metadata_file = folder / "application.json"
             if not folder.is_dir() or not metadata_file.is_file():
                 continue
+            metadata = {}
             try:
                 metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
                 manifest_url = metadata.get("update_manifest_url")
