@@ -1328,6 +1328,34 @@ Categories=Utility;
             "Son raccourci ouvrira un terminal pour le lancer. "
             "N'exécute que des scripts dont tu comprends la provenance.")
 
+    def prepare_python_environment(self, app_folder, quiet=False):
+        """Crée un environnement isolé et installe un requirements.txt accepté."""
+        app_folder = Path(app_folder)
+        requirements = app_folder / "requirements.txt"
+        venv = app_folder / ".venv"
+        python = venv / "bin" / "python"
+        if requirements.is_file():
+            if requirements.stat().st_size > 1024 * 1024:
+                raise ValueError("requirements.txt dépasse 1 Mo.")
+            for line in requirements.read_text(encoding="utf-8").splitlines():
+                value = line.strip()
+                if value and not value.startswith("#") and value.startswith(("-", "git+", "http:", "https:", "file:")):
+                    raise ValueError("requirements.txt contient une option ou une source directe non autorisée.")
+            if not quiet and not messagebox.askyesno(
+                    "Dépendances Python",
+                    "Créer un environnement isolé .venv et installer requirements.txt depuis PyPI ?",
+                    parent=self.root):
+                raise RuntimeError("Installation annulée : dépendances non acceptées.")
+        try:
+            subprocess.run(["python3", "-m", "venv", str(venv)], check=True, timeout=180, capture_output=True, text=True)
+            if requirements.is_file():
+                subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "-r", str(requirements)], check=True, timeout=900, capture_output=True, text=True)
+        except subprocess.CalledProcessError as error:
+            detail = (error.stderr or error.stdout or str(error))[-1800:]
+            raise RuntimeError("Préparation de l'environnement Python impossible : " + detail)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise RuntimeError("Impossible de préparer l'environnement Python : " + str(error))
+        return python
     def install_zip_nonweb_archive(self, source, name, github_info=None, quiet=False):
         """Installe un ZIP contenant une application Python ou un binaire Linux ARM64."""
         app_id = uuid.uuid4().hex[:12]
@@ -1407,10 +1435,11 @@ Categories=Utility;
                         "app = Path(__file__).resolve().parent\n"
                         f"subprocess.Popen([str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\n")
                 else:
+                    python = self.prepare_python_environment(destination, quiet=quiet)
                     launch_code = (
-                        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport subprocess, sys\n"
-                        "app = Path(__file__).resolve().parent\n"
-                        f"subprocess.Popen([sys.executable, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\n")
+                        "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
+                        "app = Path(__file__).resolve().parent\\n"
+                        f"subprocess.Popen([{str(python)!r}, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\\n")
                 launcher = destination / "lancer.py"
                 launcher.write_text(launch_code, encoding="utf-8")
                 launcher.chmod(0o755)
@@ -1540,11 +1569,11 @@ Categories=Utility;
                             f"subprocess.Popen([str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
                         metadata_kind = "native"
                     else:
+                        python = self.prepare_python_environment(native_root, quiet=quiet)
                         launch_code = (
-                            "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess, sys\\n"
+                            "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
                             "app = Path(__file__).resolve().parent\\n"
-                            f"subprocess.Popen([sys.executable, str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
-                        metadata_kind = "python"
+                            f"subprocess.Popen([{str(python)!r}, str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
                     launcher = native_root / "lancer.py"
                     launcher.write_text(launch_code, encoding="utf-8")
                     launcher.chmod(0o755)
