@@ -1467,6 +1467,97 @@ Categories=Utility;
                     return self.install_zip_nonweb_archive(
                         source, name, github_info=github_info, quiet=quiet)
 
+                # Un ZIP peut contenir un site et une véritable application.
+                # On cherche d'abord les points d'entrée natifs/Python dans le dossier retenu.
+                native_candidates = []
+                python_candidates = []
+                for item, path in safe_files:
+                    if item.is_dir() or (app_root.parts and path.parts[:len(app_root.parts)] != app_root.parts):
+                        continue
+                    relative = PurePosixPath(*path.parts[len(app_root.parts):]) if app_root.parts else path
+                    if relative.suffix.lower() == ".py" and relative.name.lower() not in ("setup.py", "conftest.py"):
+                        python_candidates.append(relative)
+                    elif relative.name.lower() not in ("index.html",):
+                        try:
+                            with archive.open(item) as stream:
+                                header = stream.read(20)
+                            if len(header) >= 20 and header[:4] == bytes([127]) + b"ELF":
+                                machine = int.from_bytes(header[18:20], "little")
+                                if machine == 183:
+                                    native_candidates.append(relative)
+                        except (OSError, RuntimeError, zipfile.BadZipFile):
+                            pass
+                if native_candidates or python_candidates:
+                    choices = [("Linux ARM64", path) for path in native_candidates]
+                    choices += [("Python", path) for path in python_candidates]
+                    if len(choices) == 1:
+                        chosen_kind, chosen_entry = choices[0]
+                    else:
+                        labels = "\\n".join(
+                            f"{n + 1}. {kind} — {path}" for n, (kind, path) in enumerate(choices))
+                        selected = simpledialog.askinteger(
+                            "Choisir l'application principale",
+                            "Plusieurs programmes ont été détectés :\\n\\n" + labels
+                            + "\\n\\nNuméro du programme à lancer :",
+                            parent=self.root, minvalue=1, maxvalue=len(choices))
+                        if selected is None:
+                            raise RuntimeError("Installation annulée.")
+                        chosen_kind, chosen_entry = choices[selected - 1]
+                    # Le choix natif/Python est prioritaire sur la page web.
+                    app_root_for_native = app_root
+                    native_root = destination
+                    for item, path in safe_files:
+                        if item.is_dir():
+                            continue
+                        if app_root.parts and path.parts[:len(app_root.parts)] != app_root.parts:
+                            continue
+                        relative = PurePosixPath(*path.parts[len(app_root.parts):]) if app_root.parts else path
+                        if str(relative) in ("", "."):
+                            continue
+                        target = native_root.joinpath(*relative.parts)
+                        if not target.resolve().is_relative_to(native_root.resolve()):
+                            raise ValueError("Chemin de fichier invalide.")
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with archive.open(item) as input_file, target.open("wb") as output_file:
+                            shutil.copyfileobj(input_file, output_file)
+                    entry_target = native_root.joinpath(*chosen_entry.parts)
+                    if chosen_kind == "Linux ARM64":
+                        entry_target.chmod(entry_target.stat().st_mode | 0o755)
+                        launch_code = (
+                            "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
+                            "app = Path(__file__).resolve().parent\\n"
+                            f"subprocess.Popen([str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
+                        metadata_kind = "native"
+                    else:
+                        launch_code = (
+                            "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess, sys\\n"
+                            "app = Path(__file__).resolve().parent\\n"
+                            f"subprocess.Popen([sys.executable, str(app / {str(chosen_entry)!r})], cwd=str(app), start_new_session=True)\\n")
+                        metadata_kind = "python"
+                    launcher = native_root / "lancer.py"
+                    launcher.write_text(launch_code, encoding="utf-8")
+                    launcher.chmod(0o755)
+                    native_metadata = dict(github_info or {})
+                    native_metadata.update({
+                        "id": app_id, "name": name, "kind": metadata_kind,
+                        "entrypoint": str(chosen_entry), "installed_at": int(time.time()),
+                        "archive_sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+                        "installed_tree_sha256": directory_sha256(native_root),
+                    })
+                    (native_root / "application.json").write_text(
+                        json.dumps(native_metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+                    desktop_shortcut(name, native_root, app_id, icon="application-x-executable")
+                    self.install_status.config(
+                        text=f"Application {chosen_kind} installée : " + name, fg="#16833b")
+                    if not quiet:
+                        messagebox.showinfo(
+                            "Raspberry Store",
+                            f"{name} a été installée comme application {chosen_kind}.\\n"
+                            f"Point d'entrée : {chosen_entry}\\n\\n"
+                            "La version native est privilégiée. Vérifie la provenance du ZIP avant de lancer le programme.")
+                    self.refresh_icons()
+                    return app_id
+
                 # Si plusieurs index.html existent, prendre celui situé le moins profondément.
                 min_depth = min(len(path.parts) for path in index_candidates)
                 best_candidates = [
