@@ -30,6 +30,7 @@ BASE = Path.home() / "Motamii-Installer"
 APPS = BASE / "applications"
 ICONS = BASE / "icones"
 BACKUPS = BASE / "sauvegardes"
+COMMUNITY_CATALOG = BASE / "catalogue-communautaire.json"
 DESKTOP = Path.home() / "Desktop"
 if not DESKTOP.exists():
     DESKTOP = Path.home() / "Bureau"
@@ -2092,6 +2093,7 @@ Categories=Utility;
             ("Chromium B.S.U.", "Application jeux : Chromium B.S.U.. Installation par APT ; disponibilité à vérifier selon Raspberry Pi OS et l’architecture ARM.", "apt", "chromium-bsu", "chromium-bsu"),
             ("FooBillard Plus", "Application jeux : FooBillard Plus. Installation par APT ; disponibilité à vérifier selon Raspberry Pi OS et l’architecture ARM.", "apt", "foobillardplus", "foobillardplus"),
         ]
+        self.load_community_catalog()
 
         toolbar = tk.Frame(p, bg="#f5f6f8")
         toolbar.pack(fill="x", padx=16, pady=(12, 8))
@@ -2129,6 +2131,12 @@ Categories=Utility;
         tk.Button(batch_row, text="Journal des opérations",
                   command=self.show_operation_log, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left")
+        tk.Button(batch_row, text="Importer catalogue",
+                  command=self.import_community_catalog, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Exporter modèle",
+                  command=self.export_community_template, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         self.load_more_button = tk.Button(
             batch_row, text="Charger la suite",
             command=self.load_more_recommended_cards,
@@ -2169,6 +2177,155 @@ Categories=Utility;
             bg="#f5f6f8", fg="#777777", font=("Arial", 8),
             wraplength=560, justify="center").pack(pady=(2, 7))
         self.filter_recommended_apps()
+
+    def load_community_catalog(self):
+        """Ajoute les entrées communautaires locales après validation stricte."""
+        self.community_catalog_ids = set()
+        if not COMMUNITY_CATALOG.is_file():
+            return
+        try:
+            if COMMUNITY_CATALOG.stat().st_size > 1024 * 1024:
+                raise ValueError("Le catalogue dépasse 1 Mo.")
+            data = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("schema_version") != 1:
+                raise ValueError("Version de format communautaire non prise en charge.")
+            entries = data.get("apps")
+            if not isinstance(entries, list) or len(entries) > 200:
+                raise ValueError("Le catalogue doit contenir au maximum 200 applications.")
+            existing = {(item[0].casefold(), item[2], str(item[3]).casefold())
+                        for item in self.recommended_apps}
+            accepted = []
+            for item in entries:
+                if not isinstance(item, dict):
+                    continue
+                name = item.get("name")
+                description = item.get("description", "")
+                kind = item.get("kind")
+                target = item.get("target")
+                logo = item.get("logo", "applications-internet")
+                if not all(isinstance(value, str) for value in (name, description, kind, target, logo)):
+                    continue
+                if not name.strip() or len(name) > 80 or len(description) > 500 or len(logo) > 80:
+                    continue
+                if kind not in ("apt", "flatpak", "web", "webapp"):
+                    continue
+                if kind == "apt" and not re.fullmatch(r"[a-z0-9][a-z0-9+.-]{0,127}", target):
+                    continue
+                if kind == "flatpak" and not re.fullmatch(r"[A-Za-z0-9_.-]{3,180}", target):
+                    continue
+                if kind in ("web", "webapp"):
+                    parsed = urllib.parse.urlparse(target)
+                    if parsed.scheme != "https" or not parsed.netloc:
+                        continue
+                key = (name.casefold(), kind, target.casefold())
+                if key in existing:
+                    continue
+                existing.add(key)
+                accepted.append((name.strip(), description.strip(), kind, target, logo))
+            self.recommended_apps.extend(accepted)
+            self.community_catalog_ids = {item[0].casefold() for item in accepted}
+        except Exception as error:
+            messagebox.showwarning(
+                "Catalogue communautaire ignoré",
+                "Le catalogue enregistré n'a pas pu être chargé : " + str(error))
+
+    def import_community_catalog(self):
+        filename = filedialog.askopenfilename(
+            title="Importer un catalogue communautaire",
+            filetypes=[("Catalogue Raspberry Store", "*.json"), ("Tous les fichiers", "*.*")])
+        if not filename:
+            return
+        try:
+            source = Path(filename)
+            if source.stat().st_size > 1024 * 1024:
+                raise ValueError("Le fichier dépasse 1 Mo.")
+            data = json.loads(source.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("schema_version") != 1:
+                raise ValueError("Le fichier n'utilise pas le format Raspberry Store v1.")
+            incoming = data.get("apps")
+            if not isinstance(incoming, list) or not incoming or len(incoming) > 200:
+                raise ValueError("Le catalogue doit contenir entre 1 et 200 applications.")
+            current = []
+            if COMMUNITY_CATALOG.exists():
+                old = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+                if isinstance(old, dict) and isinstance(old.get("apps"), list):
+                    current = old["apps"]
+            seen = {(str(item.get("name", "")).casefold(),
+                     str(item.get("kind", "")),
+                     str(item.get("target", "")).casefold())
+                    for item in current if isinstance(item, dict)}
+            added = []
+            for item in incoming:
+                if not isinstance(item, dict):
+                    raise ValueError("Chaque application doit être un objet JSON.")
+                name, description = item.get("name"), item.get("description", "")
+                kind, target = item.get("kind"), item.get("target")
+                logo = item.get("logo", "applications-internet")
+                if not all(isinstance(value, str) for value in (name, description, kind, target, logo)):
+                    raise ValueError("Un champ obligatoire possède un type invalide.")
+                if not name.strip() or len(name) > 80 or len(description) > 500 or len(logo) > 80:
+                    raise ValueError("Nom, description ou icône trop long/invalide.")
+                if kind not in ("apt", "flatpak", "web", "webapp"):
+                    raise ValueError("Type non autorisé : " + str(kind))
+                if kind == "apt" and not re.fullmatch(r"[a-z0-9][a-z0-9+.-]{0,127}", target):
+                    raise ValueError("Nom de paquet APT invalide : " + target)
+                if kind == "flatpak" and not re.fullmatch(r"[A-Za-z0-9_.-]{3,180}", target):
+                    raise ValueError("Identifiant Flatpak invalide : " + target)
+                if kind in ("web", "webapp"):
+                    parsed = urllib.parse.urlparse(target)
+                    if parsed.scheme != "https" or not parsed.netloc:
+                        raise ValueError("Les liens Web doivent utiliser HTTPS.")
+                key = (name.casefold(), kind, target.casefold())
+                if key not in seen:
+                    seen.add(key)
+                    added.append({"name": name.strip(), "description": description.strip(),
+                                  "kind": kind, "target": target, "logo": logo})
+            if len(current) + len(added) > 200:
+                raise ValueError("Le catalogue local ne peut pas dépasser 200 entrées communautaires.")
+            COMMUNITY_CATALOG.write_text(
+                json.dumps({"schema_version": 1, "apps": current + added},
+                           ensure_ascii=False, indent=2), encoding="utf-8")
+            self.recommended_apps = [item for item in self.recommended_apps
+                                     if item[0].casefold() not in getattr(self, "community_catalog_ids", set())]
+            self.load_community_catalog()
+            self.recommended_card_entries.clear()
+            self.recommended_card_widgets.clear()
+            self._recommended_build_index = 0
+            for child in self.recommended_cards.winfo_children():
+                child.destroy()
+            self.filter_recommended_apps()
+            self.build_recommended_cards_batch()
+            messagebox.showinfo(
+                "Catalogue communautaire",
+                f"{len(added)} nouvelle(s) application(s) importée(s).\\n"
+                "Les entrées sont enregistrées localement. Les installations restent soumises "
+                "aux confirmations et contrôles habituels.")
+        except Exception as error:
+            messagebox.showerror("Import impossible", str(error))
+
+    def export_community_template(self):
+        filename = filedialog.asksaveasfilename(
+            title="Exporter un modèle de catalogue communautaire",
+            defaultextension=".json", initialfile="catalogue-communautaire-modele.json",
+            filetypes=[("Catalogue JSON", "*.json")])
+        if not filename:
+            return
+        template = {
+            "schema_version": 1,
+            "apps": [{
+                "name": "Exemple d'application",
+                "description": "Description courte de l'application.",
+                "kind": "webapp",
+                "target": "https://example.org/",
+                "logo": "applications-internet"
+            }]
+        }
+        Path(filename).write_text(
+            json.dumps(template, ensure_ascii=False, indent=2), encoding="utf-8")
+        messagebox.showinfo(
+            "Modèle exporté",
+            "Complète le fichier JSON puis utilise « Importer catalogue ».\\n"
+            "Types autorisés : apt, flatpak, web et webapp. Les liens doivent être en HTTPS.")
 
     def show_recommended_details(self, index):
         if index < 0 or index >= len(self.recommended_apps):
