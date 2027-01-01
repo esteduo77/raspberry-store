@@ -23,7 +23,7 @@ MACHINES = {0x14C: "x86 (32 bits)", 0x8664: "x64", 0xAA64: "ARM64"}
 
 def wine_apt_candidate(output):
     """Lit la version Candidate renvoyée par apt-cache policy."""
-    match = re.search(r"^\\s*Candidate:\\s*(\\S+)", output, re.MULTILINE)
+    match = re.search(r"^\s*Candidate:\s*(\S+)", output, re.MULTILINE)
     candidate = match.group(1) if match else "(none)"
     return candidate if candidate not in ("(none)", "(unknown)") else None
 
@@ -65,7 +65,7 @@ def install_wine(root):
                 "APT ne peut pas résoudre les dépendances de Wine. Aucun paquet n'a été installé.\\n\\n"
                 + details)
             return False
-        if re.search(r"^Remv\\s", simulation.stdout, re.MULTILINE):
+        if re.search(r"^Remv\s", simulation.stdout, re.MULTILINE):
             messagebox.showerror(
                 "Installation Wine bloquée",
                 "La simulation APT prévoit de supprimer des paquets existants. "
