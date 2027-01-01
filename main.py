@@ -246,6 +246,38 @@ def latest_github_commit(repository, branch):
         return json.loads(response.read().decode("utf-8")).get("sha", "")
 
 
+def version_key(value):
+    """Compare simplement les versions numériques séparées par des points."""
+    if not isinstance(value, str) or not re.fullmatch(r"\\d+(?:\\.\\d+){0,5}", value.strip()):
+        raise ValueError("Version invalide : utilise par exemple 1.2.3.")
+    return tuple(int(part) for part in value.strip().split("."))
+
+
+def read_update_manifest(url):
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError("Le manifeste de mise à jour doit utiliser une URL HTTPS.")
+    request = urllib.request.Request(url, headers={"User-Agent": "Raspberry-Store"})
+    with urllib.request.urlopen(request, timeout=12) as response:
+        if response.geturl().split(":", 1)[0].lower() != "https":
+            raise ValueError("La redirection du manifeste n'est pas sécurisée (HTTPS).")
+        data = response.read(128 * 1024 + 1)
+    if len(data) > 128 * 1024:
+        raise ValueError("Le manifeste de mise à jour dépasse 128 Ko.")
+    manifest = json.loads(data.decode("utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Le manifeste distant doit être un objet JSON.")
+    version_key(manifest.get("version", ""))
+    download_url = manifest.get("download_url", "")
+    digest = manifest.get("sha256", "")
+    parsed_download = urllib.parse.urlparse(download_url)
+    if parsed_download.scheme != "https" or not parsed_download.netloc:
+        raise ValueError("Le téléchargement de mise à jour doit utiliser HTTPS.")
+    if not isinstance(digest, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+        raise ValueError("Le manifeste distant doit fournir une empreinte SHA-256 valide.")
+    return manifest
+
+
 class RaspberryStore:
     def __init__(self, root):
         self.root = root
@@ -1160,7 +1192,7 @@ Categories=Utility;
                             raw_manifest = json.loads(manifest_file.read(1024 * 1024).decode("utf-8"))
                         if not isinstance(raw_manifest, dict):
                             raise ValueError("Le manifeste doit être un objet JSON.")
-                        for field in ("name", "description", "category", "icon"):
+                        for field in ("name", "description", "category", "icon", "version", "update_manifest_url"):
                             value = raw_manifest.get(field)
                             if value is not None and not isinstance(value, str):
                                 raise ValueError(
@@ -1182,6 +1214,14 @@ Categories=Utility;
                             if package not in normalized_dependencies:
                                 normalized_dependencies.append(package)
                         raw_manifest["dependencies"] = normalized_dependencies
+                        if raw_manifest.get("version"):
+                            version_key(raw_manifest["version"])
+                        if raw_manifest.get("update_manifest_url"):
+                            update_url = raw_manifest["update_manifest_url"].strip()
+                            parsed_update_url = urllib.parse.urlparse(update_url)
+                            if parsed_update_url.scheme != "https" or not parsed_update_url.netloc:
+                                raise ValueError("update_manifest_url doit être une URL HTTPS.")
+                            raw_manifest["update_manifest_url"] = update_url
                         manifest_data = raw_manifest
                     except (UnicodeDecodeError, json.JSONDecodeError) as error:
                         raise ValueError("Le fichier manifest.json n'est pas un JSON UTF-8 valide.") from error
@@ -1280,6 +1320,10 @@ Categories=Utility;
                 metadata["description"] = description
             if category:
                 metadata["category"] = category
+            if manifest_data.get("version"):
+                metadata["version"] = manifest_data["version"]
+            if manifest_data.get("update_manifest_url"):
+                metadata["update_manifest_url"] = manifest_data["update_manifest_url"]
             if icon_value:
                 metadata["icon"] = icon_value
             (destination / "application.json").write_text(
@@ -3370,6 +3414,28 @@ Categories=Utility;
             except Exception:
                 errors.append("GitHub : " + str(metadata.get("github_repo", folder.name)))
 
+        # Applications ZIP non liées à GitHub : manifeste HTTPS facultatif.
+        for folder in APPS.iterdir():
+            metadata_file = folder / "application.json"
+            if not folder.is_dir() or not metadata_file.is_file():
+                continue
+            try:
+                metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+                manifest_url = metadata.get("update_manifest_url")
+                if metadata.get("kind") != "webapp" or not manifest_url or metadata.get("github_repo"):
+                    continue
+                remote = read_update_manifest(manifest_url)
+                installed_version = metadata.get("version", "")
+                if installed_version and version_key(remote["version"]) > version_key(installed_version):
+                    self.update_entries.append({
+                        "kind": "manifest", "folder": folder, "metadata": metadata,
+                        "remote": remote, "name": metadata.get("name", folder.name)})
+                    self.update_list.insert(
+                        tk.END, f"ZIP  •  {metadata.get('name', folder.name)}  "
+                        f"({installed_version} → {remote['version']})")
+            except Exception as error:
+                errors.append("Manifeste " + metadata.get("name", folder.name) + " : " + str(error))
+
         if not self.update_entries:
             self.update_list.insert(tk.END, "Aucune mise à jour détectée.")
         summary = f"{len(self.update_entries)} mise(s) à jour disponible(s)."
@@ -3445,6 +3511,17 @@ Categories=Utility;
                 self.check_updates()
             except Exception as error:
                 messagebox.showerror("Mise à jour impossible", str(error))
+            return
+
+        if kind == "manifest":
+            remote = entry["remote"]
+            messagebox.showinfo(
+                "Mise à jour disponible",
+                f"Une version {remote['version']} de {entry['name']} est disponible.\\n\\n"
+                "Le manifeste distant a été vérifié en HTTPS et fournit une empreinte SHA-256. "
+                "Pour cette première version, télécharge le ZIP proposé par l'éditeur puis "
+                "réinstalle-le depuis l'onglet d'installation ZIP. "
+                "L'installation actuelle n'est pas modifiée.")
             return
 
         if kind != "github":
