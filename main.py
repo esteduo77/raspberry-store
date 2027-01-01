@@ -248,7 +248,7 @@ def latest_github_commit(repository, branch):
 
 def version_key(value):
     """Compare simplement les versions numériques séparées par des points."""
-    if not isinstance(value, str) or not re.fullmatch(r"\\d+(?:\\.\\d+){0,5}", value.strip()):
+    if not isinstance(value, str) or not re.fullmatch(r"\d+(?:\.\d+){0,5}", value.strip()):
         raise ValueError("Version invalide : utilise par exemple 1.2.3.")
     return tuple(int(part) for part in value.strip().split("."))
 
