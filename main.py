@@ -3,6 +3,7 @@
 
 import json
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -2137,6 +2138,9 @@ Categories=Utility;
         tk.Button(batch_row, text="Exporter modèle",
                   command=self.export_community_template, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Conseils pour mon Pi",
+                  command=self.show_device_recommendations, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         self.load_more_button = tk.Button(
             batch_row, text="Charger la suite",
             command=self.load_more_recommended_cards,
@@ -2504,6 +2508,103 @@ Categories=Utility;
         if self._recommended_build_index < len(self.recommended_apps):
             self.build_recommended_cards_batch()
 
+    def detect_raspberry_profile(self):
+        model = "Modèle Raspberry Pi non identifié"
+        model_path = Path("/proc/device-tree/model")
+        try:
+            model = model_path.read_bytes().replace(b"\\x00", b"").decode("utf-8", "replace").strip()
+        except OSError:
+            try:
+                for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.lower().startswith("model"):
+                        model = line.split(":", 1)[-1].strip()
+                        break
+            except OSError:
+                pass
+        memory_mb = 0
+        try:
+            for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+                if line.startswith("MemTotal:"):
+                    memory_mb = int(line.split()[1]) // 1024
+                    break
+        except (OSError, ValueError, IndexError):
+            pass
+        architecture = struct.calcsize("P") * 8
+        machine = subprocess.run(
+            ["uname", "-m"], capture_output=True, text=True, timeout=2
+        ).stdout.strip() or "inconnue"
+        return {"model": model, "memory_mb": memory_mb,
+                "architecture": f"{architecture} bits ({machine})",
+                "cpu_count": os.cpu_count() or 1}
+
+    def app_resource_level(self, app):
+        name = app[0].casefold()
+        heavy_terms = ("blender", "godot", "kicad", "freecad", "darktable",
+                       "stellarium", "obs studio", "kdenlive", "0 a.d.",
+                       "supertuxkart", "ollama", "minecraft", "sweet home")
+        moderate_terms = ("gimp", "inkscape", "krita", "libreoffice", "thunderbird",
+                          "audacity", "shotwell", "chromium", "vlc", "kodi",
+                          "geogebra", "turbowarp", "neverball")
+        if any(term in name for term in heavy_terms):
+            return "Élevée"
+        if any(term in name for term in moderate_terms):
+            return "Modérée"
+        return "Faible"
+
+    def app_recommendation_for_device(self, app, profile=None):
+        profile = profile or self.detect_raspberry_profile()
+        level = self.app_resource_level(app)
+        memory = profile["memory_mb"]
+        model = profile["model"].casefold()
+        older_or_small = any(term in model for term in ("zero", "model b rev 1", "raspberry pi 1", "raspberry pi 2"))
+        if level == "Élevée" and (memory and memory <= 2048 or older_or_small):
+            return "Peu conseillée : application exigeante"
+        if level == "Élevée":
+            return "Exigeante : performances variables"
+        if level == "Modérée" and (memory and memory <= 2048 or older_or_small):
+            return "À utiliser avec des réglages modestes"
+        return "Bonne option matérielle"
+
+    def show_device_recommendations(self):
+        profile = self.detect_raspberry_profile()
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Suggestions pour mon Raspberry Pi")
+        dialog.geometry("600x500")
+        dialog.minsize(480, 360)
+        dialog.transient(self.root)
+        dialog.configure(bg="white")
+        tk.Label(dialog, text="Ton matériel détecté", bg="white", fg="#202124",
+                 font=("Arial", 16, "bold")).pack(anchor="w", padx=18, pady=(16, 5))
+        memory = f"{profile['memory_mb']} Mo" if profile["memory_mb"] else "Non détectée"
+        hardware = (f"{profile['model']}\\nMémoire : {memory}  •  Architecture : {profile['architecture']}\\n"
+                    f"Processeurs logiques : {profile['cpu_count']}")
+        tk.Label(dialog, text=hardware, bg="#f5f6f8", fg="#555555",
+                 font=("Arial", 9), justify="left", anchor="w",
+                 wraplength=550, padx=10, pady=10).pack(fill="x", padx=18, pady=6)
+        tk.Label(dialog, text="Applications à privilégier", bg="white", fg="#202124",
+                 font=("Arial", 11, "bold")).pack(anchor="w", padx=18, pady=(10, 4))
+        profile_apps = sorted(
+            self.recommended_apps,
+            key=lambda app: (self.app_resource_level(app) != "Faible",
+                             self.app_resource_level(app) != "Modérée", app[0].casefold()))
+        listing = tk.Text(dialog, wrap="word", height=14, bg="#f5f6f8",
+                          relief="flat", font=("Arial", 9), padx=10, pady=8)
+        listing.pack(fill="both", expand=True, padx=18, pady=5)
+        shown = 0
+        for app in profile_apps:
+            advice = self.app_recommendation_for_device(app, profile)
+            if advice == "Bonne option matérielle":
+                listing.insert(tk.END, f"• {app[0]} — charge estimée faible\\n")
+                shown += 1
+                if shown >= 12:
+                    break
+        if not shown:
+            listing.insert("1.0", "Aucune suggestion automatique disponible.")
+        listing.config(state="disabled")
+        tk.Label(dialog, text="Estimations indicatives : elles ne remplacent pas le diagnostic de compatibilité ni un test réel.",
+                 bg="white", fg="#777777", font=("Arial", 8),
+                 wraplength=550).pack(anchor="w", padx=18, pady=(4, 12))
+
     def _review_key(self, app):
         name, description, kind, target, logo = app
         raw = (name.casefold().strip() + "|" + kind + "|" + str(target).casefold()).encode("utf-8")
@@ -2654,11 +2755,18 @@ Categories=Utility;
                 card, text=self.app_review_summary(self.recommended_apps[index]),
                 bg="white", fg="#b7791f", font=("Arial", 8, "bold"), anchor="w")
             review_summary.grid(row=3, column=0, columnspan=3, sticky="w", padx=11, pady=(0, 5))
+            device_advice = self.app_recommendation_for_device(
+                self.recommended_apps[index])
+            tk.Label(
+                card, text=device_advice, bg="white",
+                fg="#16833b" if device_advice == "Bonne option matérielle" else "#a15c00",
+                font=("Arial", 8), anchor="w"
+            ).grid(row=4, column=0, columnspan=3, sticky="w", padx=11, pady=(0, 5))
             card._recommended_app_index = index
             card._review_summary_label = review_summary
             action = "Ouvrir" if kind in ("web", "local") else "Installer"
             actions = tk.Frame(card, bg="white")
-            actions.grid(row=4, column=0, columnspan=3,
+            actions.grid(row=5, column=0, columnspan=3,
                          sticky="ew", padx=10, pady=(0, 9))
             actions.grid_columnconfigure(0, weight=1)
             actions.grid_columnconfigure(1, weight=1)
