@@ -630,6 +630,33 @@ class RaspberryStore:
         tk.Label(p, text="Les applications installées apparaîtront sur ton bureau.",
                  bg="white", fg="#777777", font=("Arial", 9)).pack(side="bottom", pady=20)
 
+    def get_file_installer(self, source):
+        """Sélectionne un installateur spécialisé sans exécuter de code du fichier."""
+        source = Path(source)
+        suffix = source.suffix.lower()
+        compound = source.name.lower()
+        handlers = {
+            ".deb": self.install_deb,
+            ".appimage": self.install_appimage,
+            ".flatpak": self.install_flatpak,
+            ".flatpakref": self.install_flatpak,
+            ".py": self.install_python,
+            ".sh": self.install_shell_script,
+            ".tar.gz": self.extract_tar_archive,
+            ".tgz": self.extract_tar_archive,
+            ".tar.xz": self.extract_tar_archive,
+            ".txz": self.extract_tar_archive,
+            ".exe": self.store_incompatible_file,
+            ".msi": self.store_incompatible_file,
+            ".dmg": self.store_incompatible_file,
+            ".rpm": self.store_incompatible_file,
+        }
+        if compound.endswith((".tar.gz", ".tgz", ".tar.xz", ".txz")):
+            return self.extract_tar_archive
+        if suffix == ".zip":
+            return "zip"
+        return handlers.get(suffix)
+
     def install_file(self):
         filename = filedialog.askopenfilename(
             title="Choisir un fichier d'application",
@@ -676,25 +703,15 @@ class RaspberryStore:
             self.install_progress.pack(pady=(4, 10))
             self.install_progress.start(12)
             self.root.update()
-            if suffix == ".deb":
-                self.install_deb(source, name)
-            elif suffix in (".appimage",):
-                self.install_appimage(source, name)
-            elif suffix in (".flatpak", ".flatpakref"):
-                self.install_flatpak(source, name)
-            elif suffix == ".py":
-                self.install_python(source, name)
-            elif suffix == ".sh":
-                self.install_shell_script(source, name)
-            elif suffix == ".zip":
+            installer = self.get_file_installer(source)
+            if installer is None:
+                messagebox.showwarning(
+                    "Format non pris en charge",
+                    "Aucun installateur spécialisé n'est disponible pour ce format.")
+            elif installer == "zip":
                 self.install_zip_archive(source, name, github_info=github_info)
-            elif compound.endswith((".tar.gz", ".tgz", ".tar.xz", ".txz")):
-                self.extract_tar_archive(source, name)
-            elif suffix in (".exe", ".msi", ".dmg", ".rpm"):
-                self.store_incompatible_file(source, name)
             else:
-                messagebox.showwarning("Format non pris en charge",
-                                       "Ce type de fichier n'est pas encore pris en charge.")
+                installer(source, name)
         except Exception as error:
             messagebox.showerror("Erreur", str(error))
             self.install_status.config(text="Opération échouée", fg="#e52535")
