@@ -23,6 +23,14 @@ class WindowsAppsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 windows_apps.exe_architecture(executable)
 
+    def test_reads_available_wine_apt_candidate(self):
+        output = "wine:\\n  Installed: (none)\\n  Candidate: 9.0-2\\n"
+        self.assertEqual(windows_apps.wine_apt_candidate(output), "9.0-2")
+
+    def test_rejects_missing_wine_apt_candidate(self):
+        output = "wine:\\n  Installed: (none)\\n  Candidate: (none)\\n"
+        self.assertIsNone(windows_apps.wine_apt_candidate(output))
+
     def test_wine_environment_is_isolated_per_prefix(self):
         with tempfile.TemporaryDirectory() as folder:
             prefix = Path(folder) / 'wine-prefix'
