@@ -1792,36 +1792,10 @@ Categories=Utility;
                         "Applications requises manquantes : " + ", ".join(missing)
                         + ". Installe-les d'abord depuis Raspberry Store, puis relance l'installation.")
 
-            # Les dépendances déclarées sont des noms de paquets APT uniquement.
-            # Aucun script, commande shell ou dépôt tiers n'est exécuté automatiquement.
+            # Validation, simulation anti-suppression et confirmation identiques
+            # pour les ZIP web, Python et natifs.
             dependencies = manifest_data.get("dependencies", [])
-            if dependencies:
-                if not shutil.which("apt-cache") or not shutil.which("pkexec"):
-                    raise RuntimeError(
-                        "Cette application déclare des dépendances APT, mais apt-cache ou pkexec est indisponible.")
-                unavailable = []
-                for package in dependencies:
-                    check = subprocess.run(
-                        ["apt-cache", "show", package],
-                        capture_output=True, text=True, check=False, timeout=20)
-                    if check.returncode != 0 or not check.stdout.strip():
-                        unavailable.append(package)
-                if unavailable:
-                    raise RuntimeError(
-                        "Paquet(s) introuvable(s) dans les dépôts APT configurés : "
-                        + ", ".join(unavailable))
-                if not messagebox.askyesno(
-                        "Installer les dépendances",
-                        "Cette application demande les paquets APT suivants :\n\n"
-                        + ", ".join(dependencies)
-                        + "\n\nIls seront installés depuis les dépôts APT déjà configurés. Continuer ?"):
-                    raise RuntimeError("Installation annulée : dépendances non installées.")
-                result = subprocess.run(
-                    ["pkexec", "apt-get", "install", "-y", "--no-install-recommends", *dependencies],
-                    check=False, timeout=900)
-                if result.returncode != 0:
-                    raise RuntimeError(
-                        "L'installation des dépendances APT a échoué ou a été annulée.")
+            self.install_declared_apt_dependencies(dependencies, quiet=quiet)
 
             # Les valeurs du manifeste remplacent les valeurs saisies si elles sont valides.
             manifest_name = manifest_data.get("name", "").strip()
