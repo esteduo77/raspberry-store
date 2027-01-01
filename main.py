@@ -1328,6 +1328,116 @@ Categories=Utility;
             "Son raccourci ouvrira un terminal pour le lancer. "
             "N'exécute que des scripts dont tu comprends la provenance.")
 
+    def install_zip_nonweb_archive(self, source, name, github_info=None, quiet=False):
+        """Installe un ZIP contenant une application Python ou un binaire Linux ARM64."""
+        app_id = uuid.uuid4().hex[:12]
+        destination = APPS / app_id
+        try:
+            with zipfile.ZipFile(source, "r") as archive:
+                files = archive.infolist()
+                if len(files) > 10000 or sum(item.file_size for item in files) > 500 * 1024 * 1024:
+                    raise ValueError("Le ZIP dépasse les limites autorisées.")
+                safe_files = []
+                for item in files:
+                    path = PurePosixPath(item.filename)
+                    if path.is_absolute() or ".." in path.parts or item.filename.startswith(("/", "\\\\")):
+                        raise ValueError("Le ZIP contient un chemin interdit.")
+                    mode = (item.external_attr >> 16) & 0o170000
+                    if mode == 0o120000:
+                        raise ValueError("Les liens symboliques ne sont pas autorisés dans les ZIP.")
+                    safe_files.append((item, path))
+                python_candidates = [
+                    path for item, path in safe_files
+                    if not item.is_dir() and path.suffix.lower() == ".py"
+                    and path.name.lower() not in ("setup.py", "conftest.py")
+                    and not any(part.lower() in ("test", "tests", "docs", "examples") for part in path.parts)
+                ]
+                native_candidates = []
+                for item, path in safe_files:
+                    if item.is_dir() or path.suffix.lower() in (".py", ".sh"):
+                        continue
+                    try:
+                        with archive.open(item) as stream:
+                            header = stream.read(20)
+                    except Exception:
+                        continue
+                    if len(header) >= 20 and header[:4] == b"\\x7fELF":
+                        machine = int.from_bytes(header[18:20], "little")
+                        native_candidates.append((path, machine))
+                candidates = [("Python", path, None) for path in python_candidates]
+                candidates += [("Linux ARM64" if machine == 183 else "Binaire Linux non ARM64", path, machine)
+                               for path, machine in native_candidates]
+                arm_candidates = [item for item in candidates if item[0] in ("Python", "Linux ARM64")]
+                if not arm_candidates:
+                    raise ValueError(
+                        "Ce ZIP ne contient ni page web index.html, ni script Python détectable, "
+                        "ni exécutable Linux ARM64. Les archives de code source sans point d'entrée "
+                        "ne peuvent pas être installées automatiquement.")
+                if len(arm_candidates) == 1:
+                    selected = arm_candidates[0]
+                else:
+                    choices = "\\n".join(
+                        f"{index + 1}. {kind} — {path}" for index, (kind, path, _) in enumerate(arm_candidates))
+                    answer = simpledialog.askinteger(
+                        "Choisir le programme à lancer",
+                        "Plusieurs points d'entrée ont été trouvés :\\n\\n" + choices
+                        + "\\n\\nEntre le numéro du programme principal :",
+                        parent=self.root, minvalue=1, maxvalue=len(arm_candidates))
+                    if answer is None:
+                        raise RuntimeError("Installation annulée.")
+                    selected = arm_candidates[answer - 1]
+                kind, entrypoint, machine = selected
+                if kind == "Linux ARM64" and machine != 183:
+                    raise ValueError("Le binaire sélectionné n'est pas compatible ARM64.")
+                destination.mkdir(parents=True)
+                for item, path in safe_files:
+                    if item.is_dir():
+                        continue
+                    target = destination.joinpath(*path.parts)
+                    if not target.resolve().is_relative_to(destination.resolve()):
+                        raise ValueError("Chemin de fichier invalide.")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.open(item) as input_file, target.open("wb") as output_file:
+                        shutil.copyfileobj(input_file, output_file)
+                target_entry = destination.joinpath(*entrypoint.parts)
+                if kind == "Linux ARM64":
+                    target_entry.chmod(target_entry.stat().st_mode | 0o755)
+                    launch_code = (
+                        "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess\\n"
+                        "app = Path(__file__).resolve().parent\\n"
+                        f"subprocess.Popen([str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\\n")
+                else:
+                    launch_code = (
+                        "#!/usr/bin/env python3\\nfrom pathlib import Path\\nimport subprocess, sys\\n"
+                        "app = Path(__file__).resolve().parent\\n"
+                        f"subprocess.Popen([sys.executable, str(app / {str(entrypoint)!r})], cwd=str(app), start_new_session=True)\\n")
+                launcher = destination / "lancer.py"
+                launcher.write_text(launch_code, encoding="utf-8")
+                launcher.chmod(0o755)
+            metadata = dict(github_info or {})
+            metadata.update({
+                "id": app_id, "name": name, "kind": "python" if kind == "Python" else "native",
+                "entrypoint": str(entrypoint), "installed_at": int(time.time()),
+                "archive_sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+                "installed_tree_sha256": directory_sha256(destination),
+            })
+            (destination / "application.json").write_text(
+                json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+            desktop_shortcut(name, destination, app_id, icon="application-x-executable")
+            self.install_status.config(text=f"Application {kind} installée : " + name, fg="#16833b")
+            if not quiet:
+                messagebox.showinfo(
+                    "Raspberry Store",
+                    f"{name} a été ajoutée comme application {kind}.\\n"
+                    f"Point d'entrée : {entrypoint}\\n\\n"
+                    "Le programme ne sera lancé qu'après un clic sur son raccourci. "
+                    "Vérifie que la source du ZIP est fiable avant de l'ouvrir.")
+            self.refresh_icons()
+            return app_id
+        except Exception:
+            shutil.rmtree(destination, ignore_errors=True)
+            raise
+
     def install_zip_archive(self, source, name, github_info=None, quiet=False):
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
@@ -1354,9 +1464,8 @@ Categories=Utility;
                         index_candidates.append(path)
 
                 if not index_candidates:
-                    raise ValueError(
-                        "Aucun fichier index.html n'a été trouvé dans le ZIP. "
-                        "Vérifie que l'archive contient bien les fichiers du site.")
+                    return self.install_zip_nonweb_archive(
+                        source, name, github_info=github_info, quiet=quiet)
 
                 # Si plusieurs index.html existent, prendre celui situé le moins profondément.
                 min_depth = min(len(path.parts) for path in index_candidates)
