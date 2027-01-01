@@ -42,7 +42,7 @@ def exe_architecture(path):
             raise ValueError("Ce fichier n'est pas un programme Windows valide.")
         file.seek(struct.unpack_from("<I", header, 0x3C)[0])
         signature = file.read(6)
-    if len(signature) < 6 or signature[:4] != b"PE\\0\\0":
+    if len(signature) < 6 or signature[:4] != b"PE\0\0":
         raise ValueError("Programme DOS/16 bits, fichier abîmé ou format PE non reconnu.")
     return MACHINES.get(struct.unpack_from("<H", signature, 4)[0], "inconnue")
 
