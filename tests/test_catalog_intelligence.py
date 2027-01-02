@@ -151,9 +151,9 @@ class CatalogIntelligenceTests(unittest.TestCase):
             self.assertEqual(result["architecture"], "AArch64")
             self.assertEqual(result["needed"], ["libc.so.6", "libmissing.so.1"])
             self.assertEqual(result["missing"], ["libmissing.so.1"])
-            self.assertEqual(run.call_args_list[0].args[0][:2], ["/usr/bin/readelf", "-h"])
-            self.assertEqual(run.call_args_list[1].args[0][:2], ["/usr/bin/readelf", "-d"])
-            self.assertEqual(run.call_args_list[2].args[0][:2], ["/usr/bin/ldconfig", "-p"])
+            self.assertEqual(run.call_args_list[0].args[0][:2], ["readelf", "-h"])
+            self.assertEqual(run.call_args_list[1].args[0][:2], ["readelf", "-d"])
+            self.assertEqual(run.call_args_list[2].args[0][:2], ["ldconfig", "-p"])
 
     @patch.object(ci.shutil, "which", return_value="/usr/bin/readelf")
     @patch.object(ci, "_run")
