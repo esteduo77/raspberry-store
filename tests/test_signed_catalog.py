@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from signed_catalog import (
     canonical_signed_payload,
+    download_signed_catalog_bundle,
     merge_verified_catalog,
     verify_signed_catalog_bundle,
 )
