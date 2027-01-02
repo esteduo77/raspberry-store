@@ -83,3 +83,55 @@ def verify_signed_catalog_bundle(bundle, public_key_path, minimum_version=0,
         "valid_count": report["valid_count"],
         "warnings": report["warnings"],
     }
+
+
+def merge_verified_catalog(path, verified):
+    """Fusionne uniquement un catalogue déjà authentifié et mémorise sa version."""
+    destination = Path(path)
+    if not isinstance(verified, dict) or not isinstance(verified.get("catalog"), dict):
+        raise ValueError("Résultat de vérification invalide.")
+    version = verified.get("catalog_version")
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ValueError("Version signée invalide.")
+    current = {"schema_version": 1, "apps": [], "signed_catalog_version": 0}
+    if destination.exists():
+        if destination.stat().st_size > MAX_CATALOG_BYTES:
+            raise ValueError("Le catalogue local dépasse 1 Mo.")
+        current = json.loads(destination.read_text(encoding="utf-8"))
+        if not isinstance(current, dict) or current.get("schema_version") != 1:
+            raise ValueError("Le catalogue local n'utilise pas le format v1.")
+    previous = current.get("signed_catalog_version", 0)
+    if isinstance(previous, bool) or not isinstance(previous, int) or version <= previous:
+        raise ValueError("Cette version du catalogue a déjà été importée ou est plus ancienne.")
+    existing = current.get("apps")
+    incoming = verified["catalog"].get("apps")
+    if not isinstance(existing, list) or not isinstance(incoming, list):
+        raise ValueError("Liste d'applications locale ou distante invalide.")
+    merged = list(existing)
+    seen = {(str(item.get("name", "")).casefold(), str(item.get("kind", "")),
+             str(item.get("target", "")).casefold())
+            for item in merged if isinstance(item, dict)}
+    added = 0
+    for item in incoming:
+        app = validate_community_catalog({"schema_version": 1, "apps": [item]})
+        if app["errors"]:
+            raise ValueError("Fiche distante invalide : " + "; ".join(app["errors"]))
+        clean = item
+        key = (clean["name"].casefold(), clean["kind"], clean["target"].casefold())
+        if key not in seen:
+            merged.append(clean)
+            seen.add(key)
+            added += 1
+    if len(merged) > 200:
+        raise ValueError("Le catalogue fusionné dépasserait 200 applications.")
+    payload = {"schema_version": 1, "apps": merged,
+               "signed_catalog_version": version}
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".tmp")
+    try:
+        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n",
+                             encoding="utf-8")
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return added
