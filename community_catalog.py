@@ -84,6 +84,10 @@ def add_community_app(path, item):
                 raise ValueError("Cette application existe déjà dans le catalogue.")
     entries.append(app)
     payload = {"schema_version": 1, "apps": entries}
+    if destination.exists():
+        previous = json.loads(destination.read_text(encoding="utf-8"))
+        if isinstance(previous, dict) and isinstance(previous.get("signed_catalog_version"), int):
+            payload["signed_catalog_version"] = previous["signed_catalog_version"]
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
     try:
