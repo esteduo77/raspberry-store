@@ -1242,13 +1242,6 @@ class RaspberryStore:
             messagebox.showinfo("Mes applications", "Sélectionne une application à supprimer.")
             return
         folder, app_id, name = self.installed_app_entries[selection[0]]
-        if not messagebox.askyesno(
-                "Désinstallation complète",
-                f"Désinstaller {name} ?\n\n"
-                "Raspberry Store supprimera les fichiers installés dans son dossier "
-                "et les raccourcis qu'il a créés. Les profils et données enregistrés "
-                "ailleurs sur le système ne seront pas touchés."):
-            return
         try:
             root_apps = APPS.resolve()
             safe_folder = folder.resolve()
@@ -1286,6 +1279,49 @@ class RaspberryStore:
             if uninstaller is None:
                 raise RuntimeError(
                     "Aucun désinstallateur sûr n'est disponible pour ce type d'application.")
+            entries = []
+            total_bytes = 0
+            for item in safe_folder.rglob("*"):
+                try:
+                    relative = item.relative_to(safe_folder).as_posix()
+                    if item.is_file() and not item.is_symlink():
+                        total_bytes += item.stat().st_size
+                    entries.append(relative + ("/" if item.is_dir() else ""))
+                except OSError:
+                    entries.append("(élément inaccessible)")
+            shortcut_paths = []
+            for shortcut_dir in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
+                for shortcut_name in (
+                        f"Raspberry-Store-{app_id}.desktop",
+                        f"raspberry-store-{app_id}.desktop"):
+                    candidate = shortcut_dir / shortcut_name
+                    if candidate.is_file():
+                        shortcut_paths.append(str(candidate))
+            preview = [
+                f"Application : {name}",
+                f"Type : {metadata.get('kind') or 'non renseigné'}",
+                f"Éléments dans le dossier : {len(entries)}",
+                f"Taille des fichiers ordinaires : {total_bytes} octets",
+                f"Raccourcis qui seront retirés : {len(shortcut_paths)}",
+                "",
+                "Contenu du dossier (aperçu) :",
+            ]
+            preview.extend(" • " + item for item in entries[:35])
+            if len(entries) > 35:
+                preview.append(f" • … et {len(entries) - 35} autre(s) élément(s)")
+            if shortcut_paths:
+                preview.extend(["", "Raccourcis :"] + [" • " + path for path in shortcut_paths])
+            preview.extend([
+                "",
+                "Les fichiers du dossier géré et les raccourcis listés seront supprimés.",
+                "Les données enregistrées ailleurs ne seront pas touchées.",
+                "",
+                "Confirmer la désinstallation ?",
+            ])
+            if not messagebox.askyesno(
+                    "Aperçu de la désinstallation",
+                    "\n".join(preview), parent=self.root):
+                return
             operation_started = time.monotonic()
             try:
                 uninstaller(safe_folder, app_id, name)
