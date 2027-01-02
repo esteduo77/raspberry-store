@@ -7,6 +7,55 @@ import catalog_intelligence as ci
 
 
 class CatalogIntelligenceTests(unittest.TestCase):
+    def test_read_os_release_extracts_only_supported_fields(self):
+        with tempfile.TemporaryDirectory() as folder:
+            release = Path(folder) / "os-release"
+            release.write_text(
+                'ID=raspbian\\nID_LIKE="debian"\\nVERSION_ID="12"\\n'
+                'PRETTY_NAME="Raspberry Pi OS 12"\\nIGNORED=value\\n',
+                encoding="utf-8")
+            profile = ci.read_os_release(release)
+            self.assertEqual(profile["ID"], "raspbian")
+            self.assertEqual(profile["ID_LIKE"], "debian")
+            self.assertEqual(profile["VERSION_ID"], "12")
+            self.assertNotIn("IGNORED", profile)
+
+    @patch.object(ci, "system_architecture", return_value="arm64")
+    @patch.object(ci, "read_os_release", return_value={
+        "ID": "raspbian", "ID_LIKE": "debian", "VERSION_ID": "12",
+        "PRETTY_NAME": "Raspberry Pi OS 12"})
+    def test_system_profile_reports_os_and_architecture(self, _release, _arch):
+        profile = ci.system_profile()
+        self.assertEqual(profile["architecture"], "arm64")
+        self.assertEqual(profile["os_id"], "raspbian")
+        self.assertEqual(profile["os_like"], ["debian"])
+        self.assertEqual(profile["os_version"], "12")
+
+    def test_declared_compatibility_accepts_matching_constraints(self):
+        result = ci.assess_declared_compatibility(
+            {"supported_architectures": ["arm64", "armhf"],
+             "supported_os": ["raspbian", "debian"], "min_os_version": "11"},
+            {"architecture": "arm64", "os_id": "raspbian",
+             "os_like": ["debian"], "os_version": "12"})
+        self.assertEqual(result["status"], "declared-compatible")
+
+    def test_declared_compatibility_rejects_architecture_and_os_mismatch(self):
+        result = ci.assess_declared_compatibility(
+            {"supported_architectures": ["amd64"], "supported_os": ["ubuntu"],
+             "min_os_version": "13"},
+            {"architecture": "arm64", "os_id": "raspbian",
+             "os_like": ["debian"], "os_version": "12"})
+        self.assertEqual(result["status"], "incompatible")
+        self.assertIn("architecture", result["detail"])
+        self.assertIn("système requis", result["detail"])
+        self.assertIn("version OS", result["detail"])
+
+    def test_declared_compatibility_does_not_claim_launch_success_without_constraints(self):
+        result = ci.assess_declared_compatibility(
+            {}, {"architecture": "arm64", "os_id": "raspbian",
+                 "os_like": ["debian"], "os_version": "12"})
+        self.assertEqual(result["status"], "unknown")
+
     def test_check_icon_file_accepts_supported_nonempty_icon(self):
         with tempfile.TemporaryDirectory() as folder:
             icon = Path(folder) / "icon.png"
