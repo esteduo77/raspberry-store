@@ -117,4 +117,4 @@ Le résultat distingue les bibliothèques trouvées, celles absentes du cache et
 
 Le journal local peut maintenant conserver les sorties standard et d'erreur d'une opération dans un fichier séparé limité à 128 Kio. Les métadonnées (application, action, statut, code de sortie et durée) restent dans l'historique JSONL. L'interface du journal permet de sélectionner une opération et d'ouvrir ses détails.
 
-La première intégration complète concerne l'installation APT depuis les fiches recommandées : les sorties de la commande sont capturées et enregistrées. Les autres installateurs seront raccordés progressivement ; les anciennes opérations ne disposent pas rétroactivement de leurs sorties.
+La première intégration complète concerne les installations APT et Flatpak depuis les fiches recommandées : les sorties des commandes sont capturées et enregistrées. Les autres installateurs seront raccordés progressivement ; les anciennes opérations ne disposent pas rétroactivement de leurs sorties.
