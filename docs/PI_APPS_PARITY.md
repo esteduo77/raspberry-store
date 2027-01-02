@@ -83,3 +83,12 @@ Le format de paquet signé utilisé par Raspberry Store est un objet JSON avec :
 La signature couvre le JSON canonique UTF-8 des quatre champs précédents, triés par clé et sans espaces superflus. La vérification utilise OpenSSL (`pkeyutl`) et une clé publique PEM sélectionnée séparément. Il ne faut jamais faire confiance à une clé publique fournie dans le même paquet que le catalogue : elle doit être obtenue par un canal indépendant.
 
 Raspberry Store refuse une signature incorrecte, un catalogue invalide ou une version qui n'est pas supérieure à la dernière version signée importée. Les fiches sont ajoutées au catalogue local sans exécuter de contenu distant. Cette fonction apporte l'import signé ; l'hébergement et la distribution automatique d'un catalogue distant officiel nécessitent encore une URL et une clé publique officielles maintenues par le projet.
+
+
+### Synchronisation distante configurée par l'utilisateur
+
+Le bouton « Synchroniser catalogue distant » télécharge un paquet JSON depuis une adresse HTTPS fournie par l'utilisateur. Le téléchargement est limité à 1 Mo, refuse les URL non HTTPS et les redirections qui quittent HTTPS. L'utilisateur choisit séparément une clé publique PEM de confiance ; la clé ne doit pas être récupérée depuis le même serveur que le catalogue.
+
+Après vérification Ed25519, Raspberry Store affiche la version et le nombre de fiches avant de demander confirmation. Les nouvelles fiches sont fusionnées au catalogue local, sans écraser les fiches existantes. La version signée acceptée est conservée lors des imports locaux pour éviter de réinitialiser le contrôle anti-retour arrière.
+
+Il n'existe pas encore d'URL officielle ni de clé de signature officielle intégrée au projet : la synchronisation est donc configurée manuellement et ne se lance pas automatiquement à l'ouverture.
