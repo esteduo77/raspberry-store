@@ -32,12 +32,49 @@ APPS = BASE / "applications"
 ICONS = BASE / "icones"
 BACKUPS = BASE / "sauvegardes"
 COMMUNITY_CATALOG = BASE / "catalogue-communautaire.json"
+SETTINGS_FILE = BASE / "settings.json"
+DEFAULT_SETTINGS = {
+    "desktop_notifications": True,
+    "check_github_updates_when_opening": True,
+}
 DESKTOP = Path.home() / "Desktop"
 if not DESKTOP.exists():
     DESKTOP = Path.home() / "Bureau"
 
 for folder in (BASE, APPS, ICONS, BACKUPS, DESKTOP):
     folder.mkdir(parents=True, exist_ok=True)
+
+
+def load_store_settings(path=SETTINGS_FILE):
+    """Charge des préférences locales validées; les valeurs inconnues sont ignorées."""
+    settings = dict(DEFAULT_SETTINGS)
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            for key in DEFAULT_SETTINGS:
+                if isinstance(data.get(key), bool):
+                    settings[key] = data[key]
+    except (OSError, json.JSONDecodeError, TypeError):
+        pass
+    return settings
+
+
+def save_store_settings(settings, path=SETTINGS_FILE):
+    """Enregistre uniquement les préférences reconnues via un remplacement atomique."""
+    clean = {key: settings.get(key, default)
+             for key, default in DEFAULT_SETTINGS.items()}
+    if not all(isinstance(value, bool) for value in clean.values()):
+        raise ValueError("Les préférences doivent être des valeurs booléennes.")
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".tmp")
+    try:
+        temporary.write_text(json.dumps(clean, ensure_ascii=False, indent=2) + "\n",
+                             encoding="utf-8")
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return clean
 
 
 def launcher_code():
@@ -319,6 +356,7 @@ def read_update_manifest(url):
 class RaspberryStore:
     def __init__(self, root):
         self.root = root
+        self.settings = load_store_settings()
         root.title("Raspberry Store")
         root.geometry("1120x760")
         root.minsize(820, 560)
@@ -361,6 +399,7 @@ class RaspberryStore:
             ("◇", "Icônes\nd'apps", "icons"),
             ("↓", "Mises à\njour", "updates"),
             ("✓", "Diagnostic\nPi 4", "compatibility"),
+            ("⚙", "Paramètres", "settings"),
         ]
         for symbol, label, key in self.nav_items:
             button = tk.Button(sidebar, text=symbol + "\n" + label,
@@ -382,6 +421,7 @@ class RaspberryStore:
         self.recommended_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.apps_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.compatibility_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.settings_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         # Les pages secondaires sont construites uniquement à leur première ouverture.
         # Cela évite de scanner les applications et les icônes avant l'affichage de la fenêtre.
         self._pages_built = set()
@@ -413,6 +453,7 @@ class RaspberryStore:
             "icons": (self.icons_tab, "Icônes d'apps"),
             "updates": (self.updates_tab, "Mises à jour"),
             "compatibility": (self.compatibility_tab, "Diagnostic Pi 4"),
+            "settings": (self.settings_tab, "Paramètres"),
         }
         if key not in pages:
             return
@@ -424,12 +465,13 @@ class RaspberryStore:
                 "icons": self.build_icons_tab,
                 "updates": self.build_updates_tab,
                 "compatibility": self.build_compatibility_tab,
+                "settings": self.build_settings_tab,
             }
             builder = builders.get(key)
             if builder:
                 builder()
                 self._pages_built.add(key)
-                if key == "updates":
+                if key == "updates" and self.settings.get("check_github_updates_when_opening", True):
                     self.root.after(200, self.check_github_updates_on_start)
         for frame in pages.values():
             frame[0].place_forget()
@@ -440,6 +482,60 @@ class RaspberryStore:
             active = nav_key == key
             button.config(bg="#fff1f2" if active else "white",
                           fg="#e52535" if active else "#555b66")
+
+    def build_settings_tab(self):
+        page = self.settings_tab
+        self.title(page, "Préférences de Raspberry Store")
+        tk.Label(page, text="Notifications et comportement",
+                 bg="#f5f6f8", fg="#202124",
+                 font=("Arial", 15, "bold")).pack(anchor="w", padx=24, pady=(18, 8))
+        panel = tk.Frame(page, bg="white", highlightbackground="#e7e8eb",
+                         highlightthickness=1)
+        panel.pack(fill="x", padx=24, pady=8)
+        self.desktop_notifications_var = tk.BooleanVar(
+            value=self.settings.get("desktop_notifications", True))
+        self.github_updates_var = tk.BooleanVar(
+            value=self.settings.get("check_github_updates_when_opening", True))
+        tk.Checkbutton(
+            panel, text="Afficher les notifications du bureau",
+            variable=self.desktop_notifications_var, bg="white",
+            activebackground="white", font=("Arial", 10),
+            justify="left").pack(anchor="w", padx=16, pady=(16, 8))
+        tk.Label(
+            panel, text="Utilise notify-send si disponible pour signaler les mises à jour suivies.",
+            bg="white", fg="#666666", font=("Arial", 9),
+            wraplength=650, justify="left").pack(anchor="w", padx=40, pady=(0, 12))
+        tk.Checkbutton(
+            panel, text="Vérifier GitHub quand j'ouvre l'onglet Mises à jour",
+            variable=self.github_updates_var, bg="white",
+            activebackground="white", font=("Arial", 10),
+            justify="left").pack(anchor="w", padx=16, pady=(4, 8))
+        tk.Label(
+            panel, text="Désactive cette option pour lancer les vérifications uniquement avec le bouton prévu.",
+            bg="white", fg="#666666", font=("Arial", 9),
+            wraplength=650, justify="left").pack(anchor="w", padx=40, pady=(0, 16))
+        controls = tk.Frame(page, bg="#f5f6f8")
+        controls.pack(anchor="w", padx=24, pady=10)
+        self.settings_status = tk.Label(
+            controls, text="Les préférences sont enregistrées sur cet appareil.",
+            bg="#f5f6f8", fg="#666666", font=("Arial", 9))
+        self.settings_status.pack(side="left", padx=(0, 14))
+        tk.Button(
+            controls, text="Enregistrer les préférences",
+            command=self.save_settings_from_ui, bg="#e52535", fg="white",
+            relief="flat", font=("Arial", 10, "bold"),
+            padx=14, pady=9).pack(side="left")
+
+    def save_settings_from_ui(self):
+        updated = {
+            "desktop_notifications": bool(self.desktop_notifications_var.get()),
+            "check_github_updates_when_opening": bool(self.github_updates_var.get()),
+        }
+        try:
+            self.settings = save_store_settings(updated)
+            self.settings_status.config(text="Préférences enregistrées.", fg="#16833b")
+        except (OSError, ValueError) as error:
+            messagebox.showerror("Enregistrement impossible", str(error))
 
     def check_store_self_update(self):
         """Compare le fichier local au fichier main.py publié sur GitHub."""
@@ -511,6 +607,8 @@ class RaspberryStore:
 
     def check_tracked_updates_notification(self):
         """Signale discrètement les mises à jour des paquets installés via le Store."""
+        if not self.settings.get("desktop_notifications", True):
+            return
         def worker():
             updates = tracked_apt_updates()
             if not updates:
