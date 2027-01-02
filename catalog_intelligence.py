@@ -292,3 +292,82 @@ def tracked_apt_updates():
         if package in tracked:
             found.append({"package": package, "version": fields[1] if len(fields) > 1 else ""})
     return found
+
+
+def inspect_elf_dependencies(path, *, readelf="readelf", ldconfig="ldconfig"):
+    """Inspecte statiquement les bibliothèques ELF sans lancer le fichier analysé.
+
+    Utilise uniquement readelf -d et ldconfig -p. Ne jamais remplacer par ldd :
+    selon l'environnement, ldd peut exécuter le binaire examiné.
+    """
+    target = Path(path)
+    result = {
+        "status": "unknown", "label": "Analyse impossible",
+        "path": str(target), "needed": [], "missing": [], "architecture": "",
+        "detail": ""
+    }
+    try:
+        if not target.is_file():
+            result.update(label="Fichier introuvable", detail="Le fichier sélectionné n'existe pas.")
+            return result
+        if target.stat().st_size > 256 * 1024 * 1024:
+            result.update(label="Fichier trop volumineux", detail="Limite d'analyse : 256 Mio.")
+            return result
+        with target.open("rb") as stream:
+            if stream.read(4) != b"\\x7fELF":
+                result.update(status="not-elf", label="Pas un binaire ELF",
+                              detail="Le fichier n'a pas la signature ELF.")
+                return result
+    except OSError as exc:
+        result["detail"] = str(exc)[:300]
+        return result
+
+    if not shutil.which(readelf):
+        result.update(label="readelf indisponible",
+                      detail="Installe binutils pour analyser les dépendances ELF.")
+        return result
+    code, header, error = _run([readelf, "-h", str(target)], timeout=12)
+    if code != 0:
+        result.update(label="En-tête ELF illisible", detail=(error or header)[:300])
+        return result
+    for line in header.splitlines():
+        if line.strip().startswith("Machine:"):
+            result["architecture"] = line.split(":", 1)[1].strip()
+            break
+
+    code, dynamic, error = _run([readelf, "-d", str(target)], timeout=12)
+    if code != 0:
+        result.update(label="Section dynamique illisible", detail=(error or dynamic)[:300])
+        return result
+    needed = []
+    for line in dynamic.splitlines():
+        if "(NEEDED)" not in line:
+            continue
+        match = re.search(r"Shared library: \\[([^\\]]+)\\]", line)
+        if match and match.group(1) not in needed:
+            needed.append(match.group(1))
+    result["needed"] = needed
+
+    available = set()
+    if needed and shutil.which(ldconfig):
+        code, cache, _ = _run([ldconfig, "-p"], timeout=12)
+        if code == 0:
+            for line in cache.splitlines():
+                match = re.match(r"\\s*(\\S+)\\s+\\(", line)
+                if match:
+                    available.add(match.group(1))
+    missing = [library for library in needed if library not in available]
+    result["missing"] = missing
+    if not needed:
+        result.update(status="ok", label="Aucune dépendance dynamique détectée",
+                      detail="ELF sans entrée NEEDED ; cela ne vérifie pas les chargements dynamiques effectués à l'exécution.")
+    elif not shutil.which(ldconfig):
+        result.update(status="unknown", label="Cache des bibliothèques indisponible",
+                      detail=f"{len(needed)} bibliothèque(s) requise(s) ; ldconfig est indisponible.")
+    elif missing:
+        result.update(status="missing", label="Bibliothèques potentiellement manquantes",
+                      detail="Absentes du cache ldconfig : " + ", ".join(missing))
+    else:
+        result.update(status="ok", label="Dépendances déclarées trouvées",
+                      detail=f"{len(needed)} bibliothèque(s) trouvée(s) dans le cache ldconfig ; lancement non garanti.")
+    return result
