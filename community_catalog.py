@@ -91,7 +91,7 @@ def update_community_app_metadata(path, name, category, description=None):
     if not isinstance(entries, list) or len(entries) > MAX_APPS:
         raise ValueError("Liste d'applications invalide.")
     for item in entries:
-        if isinstance(item, dict) and item.get("name", "").casefold() == name.strip().casefold():
+        if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].casefold() == name.strip().casefold():
             item["category"] = category.strip()
             if description is not None:
                 if not isinstance(description, str) or len(description.strip()) > 500:
@@ -99,7 +99,7 @@ def update_community_app_metadata(path, name, category, description=None):
                 item["description"] = description.strip()
             temporary = destination.with_name(destination.name + ".tmp")
             try:
-                temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n",
+                temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                                      encoding="utf-8")
                 os.replace(temporary, destination)
             finally:
