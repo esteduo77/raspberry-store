@@ -25,7 +25,7 @@ import urllib.error
 import webbrowser
 
 from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
-from install_queue_storage import load_install_queue, save_install_queue
+from install_queue_storage import load_install_queue, save_install_queue\nfrom community_catalog import add_community_app
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -2753,6 +2753,9 @@ Categories=Utility;
         tk.Button(batch_row, text="Importer catalogue",
                   command=self.import_community_catalog, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Créer une fiche",
+                  command=self.create_community_app, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         tk.Button(batch_row, text="Exporter modèle",
                   command=self.export_community_template, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
@@ -2924,6 +2927,62 @@ Categories=Utility;
                 "aux confirmations et contrôles habituels.")
         except Exception as error:
             messagebox.showerror("Import impossible", str(error))
+
+    def create_community_app(self):
+        """Assistant guidé pour ajouter une fiche sûre au catalogue local."""
+        name = simpledialog.askstring(
+            "Nouvelle application", "Nom de l'application :", parent=self.root)
+        if name is None:
+            return
+        description = simpledialog.askstring(
+            "Description", "Description courte (500 caractères maximum) :",
+            parent=self.root)
+        if description is None:
+            return
+        kind = simpledialog.askstring(
+            "Type d'application",
+            "Type autorisé : apt, flatpak, web ou webapp\n"
+            "apt = paquet natif ; flatpak = Flatpak ; web = lien ; webapp = application Web.",
+            parent=self.root)
+        if kind is None:
+            return
+        kind = kind.strip().lower()
+        target_prompt = {
+            "apt": "Nom exact du paquet APT (ex. firefox) :",
+            "flatpak": "Identifiant Flatpak (ex. org.mozilla.firefox) :",
+            "web": "Adresse HTTPS du site :",
+            "webapp": "Adresse HTTPS de l'application Web :",
+        }.get(kind)
+        if not target_prompt:
+            messagebox.showerror(
+                "Type invalide", "Choisis apt, flatpak, web ou webapp.", parent=self.root)
+            return
+        target = simpledialog.askstring("Source de l'application", target_prompt,
+                                        parent=self.root)
+        if target is None:
+            return
+        logo = simpledialog.askstring(
+            "Icône", "Nom d'icône facultatif (laisser vide pour l'icône générique) :",
+            initialvalue="applications-internet", parent=self.root)
+        if logo is None:
+            return
+        try:
+            app = add_community_app(COMMUNITY_CATALOG, {
+                "name": name, "description": description, "kind": kind,
+                "target": target, "logo": logo or "applications-internet"})
+            self.recommended_apps.append((
+                app["name"], app["description"], app["kind"],
+                app["target"], app["logo"]))
+            self.community_catalog_ids = getattr(self, "community_catalog_ids", set())
+            self.community_catalog_ids.add(app["name"].casefold())
+            self.build_recommended_cards_batch()
+            messagebox.showinfo(
+                "Application ajoutée",
+                app["name"] + " a été ajoutée au catalogue local. "
+                "Son installation gardera les confirmations et contrôles habituels.",
+                parent=self.root)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            messagebox.showerror("Fiche non ajoutée", str(error), parent=self.root)
 
     def export_community_template(self):
         filename = filedialog.asksaveasfilename(
