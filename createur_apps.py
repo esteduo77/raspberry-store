@@ -290,7 +290,7 @@ def create_package(sources, name=None, output_dir="."):
     content["main.py"] = _launcher({
         "program": program_path, "mode": mode,
         "sources": ["fichiers/" + item for item in c_sources],
-    })
+    }).encode("utf-8")
     content["manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
     output = Path(output_dir).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
