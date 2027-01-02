@@ -2937,11 +2937,12 @@ Categories=Utility;
                 child.destroy()
             self.filter_recommended_apps()
             self.build_recommended_cards_batch()
-            messagebox.showinfo(
-                "Catalogue communautaire",
-                f"{len(added)} nouvelle(s) application(s) importée(s).\\n"
-                "Les entrées sont enregistrées localement. Les installations restent soumises "
-                "aux confirmations et contrôles habituels.")
+            summary = (f"{len(added)} nouvelle(s) application(s) importée(s).\\n"
+                       "Les entrées sont enregistrées localement. Les installations restent "
+                       "soumises aux confirmations et contrôles habituels.")
+            if report["warnings"]:
+                summary += "\\nAvertissements : " + " ; ".join(report["warnings"][:3])
+            messagebox.showinfo("Catalogue communautaire", summary)
         except Exception as error:
             messagebox.showerror("Import impossible", str(error))
 
