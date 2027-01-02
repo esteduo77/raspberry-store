@@ -26,7 +26,8 @@ import webbrowser
 
 from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
-from community_catalog import (add_community_app, update_community_app_metadata,\n                               validate_community_app, validate_community_catalog)
+from community_catalog import (add_community_app, update_community_app_metadata,
+                               validate_community_app, validate_community_catalog)
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
