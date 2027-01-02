@@ -11,8 +11,8 @@ class CatalogIntelligenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             release = Path(folder) / "os-release"
             release.write_text(
-                'ID=raspbian\\nID_LIKE="debian"\\nVERSION_ID="12"\\n'
-                'PRETTY_NAME="Raspberry Pi OS 12"\\nIGNORED=value\\n',
+                'ID=raspbian\nID_LIKE="debian"\nVERSION_ID="12"\n'
+                'PRETTY_NAME="Raspberry Pi OS 12"\nIGNORED=value\n',
                 encoding="utf-8")
             profile = ci.read_os_release(release)
             self.assertEqual(profile["ID"], "raspbian")
