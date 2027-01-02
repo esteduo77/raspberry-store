@@ -26,6 +26,7 @@ import webbrowser
 
 from catalog_intelligence import system_profile, assess_declared_compatibility, inspect_elf_dependencies, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, OPERATION_LOG_DIR, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
+from uninstall_preview import build_uninstall_preview
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
 from signed_catalog import (download_signed_catalog_bundle, merge_verified_catalog,
@@ -1236,6 +1237,52 @@ class RaspberryStore:
         self._remove_managed_shortcuts(app_id)
         shutil.rmtree(folder)
 
+    def confirm_uninstall_preview(self, name, lines):
+        """Affiche un aperçu défilant et attend une confirmation explicite."""
+        window = tk.Toplevel(self.root)
+        window.title("Aperçu de la désinstallation — " + name)
+        window.geometry("760x560")
+        window.minsize(520, 360)
+        window.transient(self.root)
+        window.grab_set()
+        confirmed = {"value": False}
+
+        header = tk.Frame(window, bg="#fff4e5")
+        header.pack(fill="x")
+        tk.Label(
+            header,
+            text="Vérifie le contenu avant de confirmer la suppression.",
+            bg="#fff4e5", fg="#7a4300",
+            font=("Arial", 10, "bold"), padx=12, pady=10).pack(anchor="w")
+
+        body = tk.Frame(window)
+        body.pack(fill="both", expand=True, padx=12, pady=10)
+        area = tk.Text(body, wrap="word", font=("Monospace", 9), padx=10, pady=10)
+        scrollbar = tk.Scrollbar(body, orient="vertical", command=area.yview)
+        area.configure(yscrollcommand=scrollbar.set)
+        area.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        area.insert("1.0", "\\n".join(lines))
+        area.configure(state="disabled")
+
+        actions = tk.Frame(window)
+        actions.pack(fill="x", padx=12, pady=(0, 12))
+
+        def close(accept=False):
+            confirmed["value"] = bool(accept)
+            window.grab_release()
+            window.destroy()
+
+        tk.Button(
+            actions, text="Annuler", command=lambda: close(False),
+            padx=18, pady=8).pack(side="right", padx=(8, 0))
+        tk.Button(
+            actions, text="Désinstaller", command=lambda: close(True),
+            bg="#b3261e", fg="white", padx=18, pady=8).pack(side="right")
+        window.protocol("WM_DELETE_WINDOW", lambda: close(False))
+        window.wait_window()
+        return confirmed["value"]
+
     def remove_selected_app(self):
         selection = self.apps_list.curselection()
         if not selection:
@@ -1279,49 +1326,50 @@ class RaspberryStore:
             if uninstaller is None:
                 raise RuntimeError(
                     "Aucun désinstallateur sûr n'est disponible pour ce type d'application.")
-            entries = []
-            total_bytes = 0
-            for item in safe_folder.rglob("*"):
-                try:
-                    relative = item.relative_to(safe_folder).as_posix()
-                    if item.is_file() and not item.is_symlink():
-                        total_bytes += item.stat().st_size
-                    entries.append(relative + ("/" if item.is_dir() else ""))
-                except OSError:
-                    entries.append("(élément inaccessible)")
+            inventory = build_uninstall_preview(safe_folder)
             shortcut_paths = []
             for shortcut_dir in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
                 for shortcut_name in (
                         f"Raspberry-Store-{app_id}.desktop",
                         f"raspberry-store-{app_id}.desktop"):
                     candidate = shortcut_dir / shortcut_name
-                    if candidate.is_file():
+                    if candidate.is_file() and not candidate.is_symlink():
                         shortcut_paths.append(str(candidate))
-            preview = [
+            preview_lines = [
                 f"Application : {name}",
                 f"Type : {metadata.get('kind') or 'non renseigné'}",
-                f"Éléments dans le dossier : {len(entries)}",
-                f"Taille des fichiers ordinaires : {total_bytes} octets",
-                f"Raccourcis qui seront retirés : {len(shortcut_paths)}",
+                f"Dossier : {safe_folder}",
+                f"Éléments recensés : {len(inventory['entries']) + inventory['omitted']}",
+                f"Taille des fichiers ordinaires : {inventory['total_bytes']} octets",
+                f"Éléments inaccessibles : {inventory['inaccessible']}",
+                f"Raccourcis supprimés : {len(shortcut_paths)}",
                 "",
-                "Contenu du dossier (aperçu) :",
+                "PÉRIMÈTRE DE LA SUPPRESSION",
+                "• Le dossier de cette application dans Motamii-Installer/applications.",
+                "• Les raccourcis Raspberry Store listés ci-dessous.",
+                "• Aucun paquet APT/Flatpak système ne sera désinstallé.",
+                "• Les fichiers et données hors de ce dossier ne seront pas supprimés.",
+                "",
+                "CONTENU DU DOSSIER",
             ]
-            preview.extend(" • " + item for item in entries[:35])
-            if len(entries) > 35:
-                preview.append(f" • … et {len(entries) - 35} autre(s) élément(s)")
+            preview_lines.extend("• " + item for item in inventory["entries"])
+            if inventory["omitted"]:
+                preview_lines.append(
+                    f"… {inventory['omitted']} élément(s) supplémentaire(s) non affiché(s).")
             if shortcut_paths:
-                preview.extend(["", "Raccourcis :"] + [" • " + path for path in shortcut_paths])
-            preview.extend([
-                "",
-                "Les fichiers du dossier géré et les raccourcis listés seront supprimés.",
-                "Les données enregistrées ailleurs ne seront pas touchées.",
-                "",
-                "Confirmer la désinstallation ?",
-            ])
-            if not messagebox.askyesno(
-                    "Aperçu de la désinstallation",
-                    "\n".join(preview), parent=self.root):
+                preview_lines.extend(["", "RACCOURCIS"] +
+                                     ["• " + path for path in shortcut_paths])
+            if inventory["inaccessible"]:
+                preview_lines.append(
+                    "Attention : certains éléments n'ont pas pu être lus; l'aperçu peut être incomplet.")
+
+            if not self.confirm_uninstall_preview(name, preview_lines):
                 return
+
+            # Revalide le chemin après la confirmation pour éviter une suppression hors périmètre.
+            safe_folder = folder.resolve(strict=True)
+            if safe_folder.parent != APPS.resolve() or safe_folder == APPS.resolve():
+                raise ValueError("Le dossier a changé depuis l'aperçu; désinstallation annulée.")
             operation_started = time.monotonic()
             try:
                 uninstaller(safe_folder, app_id, name)
