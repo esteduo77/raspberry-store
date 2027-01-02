@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import system_profile, assess_declared_compatibility, inspect_elf_dependencies, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
+from catalog_intelligence import system_profile, assess_declared_compatibility, inspect_elf_dependencies, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, OPERATION_LOG_DIR, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
@@ -3460,26 +3460,76 @@ Categories=Utility;
             queue_items, position + 1, dialog, progress, bar))
 
     def show_operation_log(self):
-        entries = read_operations(100)
+        entries = list(reversed(read_operations(100)))
         dialog = tk.Toplevel(self.root)
         dialog.title("Journal des opérations")
-        dialog.geometry("650x420")
+        dialog.geometry("760x480")
+        dialog.minsize(580, 340)
         dialog.transient(self.root)
         dialog.configure(bg="white")
-        tk.Label(dialog, text="Historique local des files d'installation",
+        tk.Label(dialog, text="Historique local des opérations",
                  bg="white", fg="#202124", font=("Arial", 14, "bold")).pack(anchor="w", padx=16, pady=12)
-        area = tk.Text(dialog, wrap="word", font=("Arial", 9), bg="#f5f6f8",
-                       relief="flat", padx=10, pady=8)
-        area.pack(fill="both", expand=True, padx=16, pady=(0, 16))
-        if not entries:
-            area.insert("1.0", "Aucune opération groupée enregistrée.")
+        columns = ("date", "name", "action", "status")
+        table = ttk.Treeview(dialog, columns=columns, show="headings", selectmode="browse")
+        for key, label, width in (
+                ("date", "Date", 135), ("name", "Application", 230),
+                ("action", "Opération", 130), ("status", "Résultat", 110)):
+            table.heading(key, text=label)
+            table.column(key, width=width, anchor="w")
+        table.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+        for index, item in enumerate(entries):
+            stamp = time.strftime("%d/%m/%Y %H:%M:%S",
+                                  time.localtime(item.get("timestamp", 0)))
+            table.insert("", "end", iid=str(index), values=(
+                stamp, item.get("name", "Application"),
+                item.get("action", ""), item.get("status", "")))
+        def show_detail():
+            selected = table.selection()
+            if not selected:
+                messagebox.showinfo("Journal", "Sélectionne une opération.", parent=dialog)
+                return
+            item = entries[int(selected[0])]
+            detail = [
+                "Application : " + str(item.get("name", "")),
+                "Action : " + str(item.get("action", "")),
+                "Statut : " + str(item.get("status", "")),
+                "Détail : " + str(item.get("detail", "")),
+            ]
+            if item.get("app_id"):
+                detail.append("Identifiant : " + str(item["app_id"]))
+            if item.get("source"):
+                detail.append("Source : " + str(item["source"]))
+            if item.get("exit_code") is not None:
+                detail.append("Code de sortie : " + str(item["exit_code"]))
+            if item.get("duration_ms") is not None:
+                detail.append("Durée : " + str(item["duration_ms"]) + " ms")
+            log_name = item.get("log_file", "")
+            if isinstance(log_name, str) and re.fullmatch(r"[a-f0-9]{32}\\.log", log_name):
+                log_path = OPERATION_LOG_DIR / log_name
+                try:
+                    if log_path.is_file() and log_path.stat().st_size <= 128 * 1024:
+                        detail.extend(["", log_path.read_text(encoding="utf-8", errors="replace")])
+                except OSError as error:
+                    detail.append("Lecture du journal impossible : " + str(error))
+            else:
+                detail.append("Aucune sortie détaillée n'a été enregistrée pour cette opération.")
+            window = tk.Toplevel(dialog)
+            window.title("Détail de l'opération")
+            window.geometry("680x420")
+            area = tk.Text(window, wrap="word", font=("Arial", 9),
+                           bg="#f5f6f8", relief="flat", padx=10, pady=8)
+            area.pack(fill="both", expand=True, padx=12, pady=12)
+            area.insert("1.0", "\\n".join(detail))
+            area.config(state="disabled")
+        table.bind("<Double-1>", lambda _event: show_detail())
+        actions = tk.Frame(dialog, bg="white")
+        actions.pack(fill="x", padx=16, pady=(0, 14))
+        tk.Button(actions, text="Afficher les détails", command=show_detail,
+                  font=("Arial", 9), padx=12, pady=7).pack(side="right")
+        if entries:
+            table.selection_set("0")
         else:
-            lines = []
-            for item in reversed(entries):
-                stamp = time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(item.get("timestamp", 0)))
-                lines.append(f"{stamp} • {item.get('name', 'Application')} • {item.get('action', '')} • {item.get('status', '')} • {item.get('detail', '')}")
-            area.insert("1.0", "\\n".join(lines))
-        area.config(state="disabled")
+            table.insert("", "end", values=("", "Aucune opération enregistrée", "", ""))
 
     def load_more_recommended_cards(self):
         """Ajoute un petit lot de cartes uniquement à la demande."""
