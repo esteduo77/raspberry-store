@@ -24,7 +24,7 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 |---|---|---|
 | Vérifier automatiquement les mises à jour de Raspberry Store au démarrage | Partiel | Fiabiliser le contrôle, afficher une notification et proposer une mise à jour explicite |
 | File d'opérations | Présent | Ajouter une vraie file persistante, résultats individuels et reprise après fermeture |
-| Journaux détaillés d'installation | Partiel (journal APT et vue détaillée) | Étendre la capture stdout/stderr à Flatpak, ZIP, AppImage et désinstallation |
+| Journaux détaillés d'installation | Partiel (APT, Flatpak, ZIP, AppImage et préparation Python) | Étendre la capture à tous les chemins et aux désinstallations APT restantes |
 | Afficher les scripts d'installation/désinstallation | Partiel | Ajouter une inspection lisible des commandes et fichiers utilisés, sans exécuter de script à l'ouverture |
 | Modifier une entrée du catalogue | Absent | Éditeur de métadonnées local avec validation et retour arrière |
 | Assistant de création d'application | Partiel | Assistant guidé pour créer une entrée catalogue et un paquet d'installation déclaratif |
@@ -33,7 +33,8 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 | Paramètres dédiés | Partiel | Page de préférences : notifications, sources, dossiers, comportement et confidentialité |
 | Contrôle des applications avant publication | Partiel | Vérifier architecture, liens, empreintes, manifeste, dépendances et champs obligatoires |
 | Catalogue communautaire partagé | Partiel | Préparer un format versionné et une source distante signée/contrôlée, sans faire confiance aux contributions par défaut |
-| Support multi-distributions et multi-architectures | Partiel | Détecter précisément OS, version, architecture et marquer chaque application compatible/inconnue/incompatible |\n| Détection des bibliothèques ELF manquantes | Présent (analyse statique) | Étendre aux bibliothèques embarquées et aux chemins de chargement personnalisés sans exécuter les binaires |
+| Support multi-distributions et multi-architectures | Partiel | Détecter précisément OS, version, architecture et marquer chaque application compatible/inconnue/incompatible |
+| Détection des bibliothèques ELF manquantes | Présent (analyse statique) | Étendre aux bibliothèques embarquées et aux chemins de chargement personnalisés sans exécuter les binaires |
 
 ## Ordre de réalisation
 
@@ -117,4 +118,4 @@ Le résultat distingue les bibliothèques trouvées, celles absentes du cache et
 
 Le journal local peut maintenant conserver les sorties standard et d'erreur d'une opération dans un fichier séparé limité à 128 Kio. Les métadonnées (application, action, statut, code de sortie et durée) restent dans l'historique JSONL. L'interface du journal permet de sélectionner une opération et d'ouvrir ses détails.
 
-Les installations APT et Flatpak depuis les fiches recommandées enregistrent leurs sorties. Les désinstallations Flatpak (individuelles et groupées) capturent également stdout/stderr, code de sortie et durée. Les désinstallations d'applications gérées localement consignent le résultat et la durée, sans sortie de commande puisqu'elles manipulent directement les fichiers. Les installations ZIP, AppImage et Python, ainsi que certaines opérations APT de désinstallation, restent à raccorder à une capture détaillée ; les anciennes opérations ne disposent pas rétroactivement de leurs sorties.
+Les installations APT et Flatpak depuis les fiches recommandées enregistrent leurs sorties. Les désinstallations Flatpak (individuelles et groupées) capturent également stdout/stderr, code de sortie et durée. Les désinstallations d'applications gérées localement consignent le résultat et la durée, sans sortie de commande puisqu'elles manipulent directement les fichiers. Les installations ZIP et AppImage consignent le résultat et la durée ; la préparation des environnements Python conserve aussi les sorties de création du venv et d'installation des dépendances. Les opérations APT de désinstallation et certains autres chemins restent à raccorder à une capture complète ; les anciennes opérations ne disposent pas rétroactivement de leurs sorties.
