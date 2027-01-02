@@ -70,7 +70,7 @@ def validate_community_app(item):
         app["supported_os"] = list(dict.fromkeys(value.lower() for value in values))
     if "min_os_version" in item:
         value = item["min_os_version"]
-        if not isinstance(value, str) or not re.fullmatch(r"[0-9]+(?:\\.[0-9]+){0,3}", value):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,3}", value):
             raise ValueError("min_os_version doit être une version numérique, par exemple 12.")
         app["min_os_version"] = value
     return app
