@@ -34,8 +34,28 @@ def validate_community_app(item):
         parsed = urlparse(target)
         if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
             raise ValueError("L'adresse Web doit être une URL HTTPS valide.")
-    return {"name": name, "description": description, "kind": kind,
-            "target": target, "logo": logo}
+    app = {"name": name, "description": description, "kind": kind,
+           "target": target, "logo": logo}
+    if "category" in item:
+        category = item["category"]
+        if not isinstance(category, str) or not category.strip() or len(category.strip()) > 60:
+            raise ValueError("Catégorie invalide (1 à 60 caractères).")
+        app["category"] = category.strip()
+    if "tags" in item:
+        tags = item["tags"]
+        if (not isinstance(tags, list) or len(tags) > 12
+                or any(not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 30
+                       for tag in tags)):
+            raise ValueError("Tags invalides (12 maximum, 30 caractères chacun).")
+        app["tags"] = [tag.strip() for tag in tags]
+    for field in ("homepage", "source_url"):
+        if field in item:
+            value = item[field]
+            parsed = urlparse(value) if isinstance(value, str) else None
+            if not parsed or parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+                raise ValueError(field + " doit être une URL HTTPS valide.")
+            app[field] = value.strip()
+    return app
 
 
 def add_community_app(path, item):
