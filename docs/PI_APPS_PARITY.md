@@ -132,3 +132,13 @@ Avant de supprimer une application gérée, Raspberry Store affiche un aperçu d
 
 
 Compléments de finition : l'aperçu est affiché dans une fenêtre défilante, avec les chemins recensés (jusqu'à 500 éléments affichés), le nombre d'éléments omis, la taille des fichiers ordinaires, les éléments inaccessibles et les raccourcis réellement présents. Les liens symboliques sont signalés sans suivre leur cible ni inclure la taille de celle-ci. Le périmètre précise que les paquets système APT/Flatpak ne sont pas désinstallés par cette action. Le chemin du dossier est revalidé après confirmation. Des tests unitaires couvrent l'inventaire, la limite d'affichage et les liens symboliques.
+
+
+## Atelier d’applications intégré
+
+- L’atelier est accessible depuis la navigation de Raspberry Store et s’ouvre dans une fenêtre rattachée à l’application.
+- Il analyse des fichiers ou dossiers sans exécuter les sources importées, puis prépare un ZIP à installer avec le flux habituel du Store.
+- Détection actuelle : applications Python, pages web, exécutables ELF pris en charge, exécutables Windows, scripts interprétés et projets C/C++ (compilation au premier lancement).
+- Les archives ZIP/TAR sont extraites avec contrôles de chemins, de liens et de taille ; les sources sont conservées sous `fichiers/` afin de ne pas écraser le lanceur généré.
+- Les dépendances Python détectées sont consignées dans `requirements.txt` à la racine du paquet pour le préparateur d’environnement Python du Store.
+- La compatibilité réelle reste à vérifier sur le Raspberry Pi ; Wine, Box64, QEMU et les bibliothèques natives peuvent nécessiter une configuration complémentaire.
