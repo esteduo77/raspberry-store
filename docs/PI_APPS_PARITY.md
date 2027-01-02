@@ -33,7 +33,7 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 | Paramètres dédiés | Partiel | Page de préférences : notifications, sources, dossiers, comportement et confidentialité |
 | Contrôle des applications avant publication | Partiel | Vérifier architecture, liens, empreintes, manifeste, dépendances et champs obligatoires |
 | Catalogue communautaire partagé | Partiel | Préparer un format versionné et une source distante signée/contrôlée, sans faire confiance aux contributions par défaut |
-| Support multi-distributions et multi-architectures | Partiel | Détecter précisément OS, version, architecture et marquer chaque application compatible/inconnue/incompatible |
+| Support multi-distributions et multi-architectures | Partiel | Détecter précisément OS, version, architecture et marquer chaque application compatible/inconnue/incompatible |\n| Détection des bibliothèques ELF manquantes | Présent (analyse statique) | Étendre aux bibliothèques embarquées et aux chemins de chargement personnalisés sans exécuter les binaires |
 
 ## Ordre de réalisation
 
@@ -104,3 +104,10 @@ Les fiches communautaires peuvent déclarer :
 - `min_os_version` : version numérique minimale, par exemple `"12"`.
 
 Le diagnostic signale les contraintes incompatibles. Lorsque les contraintes déclarées sont satisfaites, il précise que le lancement réel reste à tester. Une fiche sans contraintes reste « non vérifiée » : Raspberry Store ne prétend pas certifier une compatibilité universelle.
+
+
+### Analyse statique des dépendances ELF
+
+Dans l'onglet de diagnostic, le bouton « Analyser un binaire ELF » permet de choisir un fichier et d'examiner son en-tête et ses entrées `DT_NEEDED`. Raspberry Store utilise `readelf` puis compare les bibliothèques demandées au cache de `ldconfig -p`. Le binaire n'est jamais exécuté et `ldd` n'est pas utilisé.
+
+Le résultat distingue les bibliothèques trouvées, celles absentes du cache et les analyses impossibles. Une absence du cache est un indice, pas une preuve absolue : une bibliothèque peut être fournie dans le dossier de l'application ou chargée dynamiquement à l'exécution. L'analyse ne remplace donc pas un test de lancement en environnement contrôlé.
