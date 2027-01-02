@@ -139,7 +139,7 @@ class CatalogIntelligenceTests(unittest.TestCase):
     def test_elf_inspection_reports_missing_needed_libraries(self, run, _which):
         with tempfile.TemporaryDirectory() as folder:
             candidate = Path(folder) / "demo"
-            candidate.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            candidate.write_bytes(bytes([127]) + b"ELF" + bytes(32))
             run.side_effect = [
                 (0, "Machine: AArch64", ""),
                 (0, " 0x00000001 (NEEDED) Shared library: [libc.so.6]\\n"
@@ -160,7 +160,7 @@ class CatalogIntelligenceTests(unittest.TestCase):
     def test_elf_inspection_handles_static_elf_without_needed_entries(self, run, _which):
         with tempfile.TemporaryDirectory() as folder:
             candidate = Path(folder) / "static"
-            candidate.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            candidate.write_bytes(bytes([127]) + b"ELF" + bytes(32))
             run.side_effect = [
                 (0, "Machine: AArch64", ""),
                 (0, "There is no dynamic section in this file.", "")
@@ -174,7 +174,7 @@ class CatalogIntelligenceTests(unittest.TestCase):
     def test_elf_inspection_reports_missing_readelf(self, _which):
         with tempfile.TemporaryDirectory() as folder:
             candidate = Path(folder) / "demo"
-            candidate.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            candidate.write_bytes(bytes([127]) + b"ELF" + bytes(32))
             result = ci.inspect_elf_dependencies(candidate)
             self.assertEqual(result["status"], "unknown")
             self.assertIn("readelf", result["detail"])
