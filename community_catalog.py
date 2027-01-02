@@ -73,3 +73,36 @@ def add_community_app(path, item):
     finally:
         temporary.unlink(missing_ok=True)
     return app
+
+
+def update_community_app_metadata(path, name, category, description=None):
+    """Met à jour les métadonnées éditoriales d'une fiche locale existante."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Nom d'application invalide.")
+    if not isinstance(category, str) or not category.strip() or len(category.strip()) > 60:
+        raise ValueError("La catégorie doit contenir entre 1 et 60 caractères.")
+    destination = Path(path)
+    if not destination.is_file() or destination.stat().st_size > MAX_CATALOG_BYTES:
+        raise ValueError("Catalogue absent ou trop volumineux.")
+    data = json.loads(destination.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise ValueError("Format de catalogue non pris en charge.")
+    entries = data.get("apps")
+    if not isinstance(entries, list) or len(entries) > MAX_APPS:
+        raise ValueError("Liste d'applications invalide.")
+    for item in entries:
+        if isinstance(item, dict) and item.get("name", "").casefold() == name.strip().casefold():
+            item["category"] = category.strip()
+            if description is not None:
+                if not isinstance(description, str) or len(description.strip()) > 500:
+                    raise ValueError("Description invalide ou trop longue.")
+                item["description"] = description.strip()
+            temporary = destination.with_name(destination.name + ".tmp")
+            try:
+                temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n",
+                                     encoding="utf-8")
+                os.replace(temporary, destination)
+            finally:
+                temporary.unlink(missing_ok=True)
+            return item
+    raise ValueError("Application communautaire introuvable.")
