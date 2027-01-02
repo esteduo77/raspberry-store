@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from community_catalog import (add_community_app, update_community_app_metadata,\n                               validate_community_app, validate_community_catalog)
+from community_catalog import (add_community_app, update_community_app_metadata,
+                               validate_community_app, validate_community_catalog)
 
 
 class CommunityCatalogTests(unittest.TestCase):
