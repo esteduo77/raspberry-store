@@ -25,7 +25,7 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 | Vérifier automatiquement les mises à jour de Raspberry Store au démarrage | Partiel | Fiabiliser le contrôle, afficher une notification et proposer une mise à jour explicite |
 | File d'opérations | Présent | Ajouter une vraie file persistante, résultats individuels et reprise après fermeture |
 | Journaux détaillés d'installation | Partiel (APT, Flatpak, ZIP, AppImage, préparation Python, DEB local et ajout de scripts) | Étendre la capture aux derniers chemins et améliorer l'inspection des scripts |
-| Afficher les scripts d'installation/désinstallation | Partiel | Ajouter une inspection lisible des commandes et fichiers utilisés, sans exécuter de script à l'ouverture |
+| Afficher les scripts d'installation/désinstallation | Partiel | Inspection en lecture seule du script shell local ; étendre ensuite aux désinstallateurs et aux autres formats |
 | Modifier une entrée du catalogue | Absent | Éditeur de métadonnées local avec validation et retour arrière |
 | Assistant de création d'application | Partiel | Assistant guidé pour créer une entrée catalogue et un paquet d'installation déclaratif |
 | Importer une application tierce | Partiel | Import de manifeste/paquet avec aperçu, contrôles et validation avant ajout |
@@ -119,3 +119,8 @@ Le résultat distingue les bibliothèques trouvées, celles absentes du cache et
 Le journal local peut maintenant conserver les sorties standard et d'erreur d'une opération dans un fichier séparé limité à 128 Kio. Les métadonnées (application, action, statut, code de sortie et durée) restent dans l'historique JSONL. L'interface du journal permet de sélectionner une opération et d'ouvrir ses détails.
 
 Les installations APT et Flatpak depuis les fiches recommandées enregistrent leurs sorties. Les désinstallations Flatpak (individuelles et groupées) capturent également stdout/stderr, code de sortie et durée. Les désinstallations d'applications gérées localement consignent le résultat et la durée, sans sortie de commande puisqu'elles manipulent directement les fichiers. Les installations ZIP et AppImage consignent le résultat et la durée ; la préparation des environnements Python conserve aussi les sorties de création du venv et d'installation des dépendances. Les désinstallations APT capturent également les sorties, le code de sortie et la durée. Les installations de paquets DEB locaux capturent maintenant stdout/stderr, code de sortie et durée. L'ajout d'un script shell consigne sa copie et la création du raccourci ; le script n'est jamais exécuté pendant l'installation. Les anciennes opérations ne disposent pas rétroactivement de leurs sorties.
+
+
+### Inspection en lecture seule des scripts shell
+
+Dans « Mes applications installées », le bouton « Inspecter le script » affiche le contenu d'un script shell ajouté localement par Raspberry Store. L'inspection vérifie le type déclaré dans les métadonnées, le nom de fichier, l'emplacement réel dans le dossier géré et limite la taille à 256 Kio. Le contenu est affiché en lecture seule ; l'ouverture de l'inspecteur ne lance aucune commande et ne modifie pas le script. Les scripts d'installation de paquets et les désinstallateurs déclaratifs ne sont pas encore tous exposés dans cet inspecteur.
