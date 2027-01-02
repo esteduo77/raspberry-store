@@ -239,14 +239,14 @@ def record_operation(name, action, status, detail="", *, app_id="", source="",
         OPERATION_LOG_DIR.mkdir(parents=True, exist_ok=True)
         log_name = uuid.uuid4().hex + ".log"
         log_path = OPERATION_LOG_DIR / log_name
-        content = ("=== SORTIE STANDARD ===\\n" + str(stdout) +
-                   "\\n\\n=== ERREURS ===\\n" + str(stderr))
+        content = ("=== SORTIE STANDARD ===\n" + str(stdout) +
+                   "\n\n=== ERREURS ===\n" + str(stderr))
         encoded = content.encode("utf-8", "replace")[:MAX_OPERATION_LOG_BYTES]
         log_path.write_bytes(encoded)
         entry["log_file"] = log_name
         entry["log_truncated"] = len(content.encode("utf-8", "replace")) > MAX_OPERATION_LOG_BYTES
     with OPERATIONS_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry, ensure_ascii=False) + "\\n")
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def read_operations(limit=100):
