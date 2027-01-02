@@ -2967,6 +2967,13 @@ Categories=Utility;
             initialvalue="applications-internet", parent=self.root)
         if logo is None:
             return
+        if not messagebox.askyesno(
+                "Confirmer la fiche",
+                f"Ajouter cette application au catalogue local ?\\n\\n"
+                f"Nom : {name.strip()}\\nType : {kind}\\nCible : {target.strip()}\\n"
+                f"Description : {description.strip()}",
+                parent=self.root):
+            return
         try:
             app = add_community_app(COMMUNITY_CATALOG, {
                 "name": name, "description": description, "kind": kind,
