@@ -50,7 +50,7 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 4. Validateur de catalogue avant export ou publication.
 
 ### Phase 3 — Catalogue et compatibilité
-1. Catalogue communautaire distant avec versionnement, signature ou empreintes vérifiées.
+1. Catalogue communautaire signé : import Ed25519, clé publique de confiance choisie séparément, versionnement anti-retour arrière et fusion contrôlée des fiches.
 2. Badges de compatibilité Raspberry Pi / ARM / OS / version.
 3. Détection statique des bibliothèques ELF manquantes sans exécuter les binaires inconnus.
 4. Sources supplémentaires sûres et mises à jour contrôlées.
@@ -69,3 +69,17 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 ## Référence
 
 Audit basé sur les fonctions décrites dans le README et l'interface du projet Pi-Apps (Botspot/pi-apps), comparées au code actuel de Raspberry Store. Il s'agit d'une feuille de route fonctionnelle, pas d'une promesse de compatibilité universelle.
+
+
+## Catalogue communautaire signé
+
+Le format de paquet signé utilisé par Raspberry Store est un objet JSON avec :
+- `bundle_schema_version` : version du format de paquet (1).
+- `catalog_version` : entier strictement croissant.
+- `generated_at` : date de génération Unix.
+- `catalog` : catalogue JSON Raspberry Store v1.
+- `signature` : signature Ed25519 encodée en Base64.
+
+La signature couvre le JSON canonique UTF-8 des quatre champs précédents, triés par clé et sans espaces superflus. La vérification utilise OpenSSL (`pkeyutl`) et une clé publique PEM sélectionnée séparément. Il ne faut jamais faire confiance à une clé publique fournie dans le même paquet que le catalogue : elle doit être obtenue par un canal indépendant.
+
+Raspberry Store refuse une signature incorrecte, un catalogue invalide ou une version qui n'est pas supérieure à la dernière version signée importée. Les fiches sont ajoutées au catalogue local sans exécuter de contenu distant. Cette fonction apporte l'import signé ; l'hébergement et la distribution automatique d'un catalogue distant officiel nécessitent encore une URL et une clé publique officielles maintenues par le projet.
