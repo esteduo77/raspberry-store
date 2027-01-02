@@ -28,7 +28,8 @@ from catalog_intelligence import audit_app, installed_version, record_install, r
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
-from signed_catalog import (download_signed_catalog_bundle, merge_verified_catalog,\n                            verify_signed_catalog_bundle)
+from signed_catalog import (download_signed_catalog_bundle, merge_verified_catalog,
+                            verify_signed_catalog_bundle)
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
