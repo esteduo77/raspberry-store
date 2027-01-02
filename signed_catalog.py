@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import urllib.request
 import urllib.parse
+import urllib.error
 from pathlib import Path
 
 from community_catalog import MAX_CATALOG_BYTES, validate_community_catalog
