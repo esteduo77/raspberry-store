@@ -50,7 +50,7 @@ class CatalogIntelligenceTests(unittest.TestCase):
                                     app_id="org.demo.App", source="flatpak",
                                     exit_code=0, duration_ms=1250)
                 with log.open("a", encoding="utf-8") as stream:
-                    stream.write("{ligne invalide}\\n")
+                    stream.write("{ligne invalide}\n")
                 ci.record_operation("Second", "update", "failed", "Erreur")
                 entries = ci.read_operations()
             self.assertEqual(len(entries), 2)
