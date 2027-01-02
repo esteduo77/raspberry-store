@@ -4487,7 +4487,19 @@ Categories=Utility;
             return
         try:
             previous_version = installed_version(target)
-            result = subprocess.run(["pkexec", "apt", "install", "-y", target], check=False)
+            operation_started = time.monotonic()
+            result = subprocess.run(
+                ["pkexec", "apt", "install", "-y", target],
+                capture_output=True, text=True, check=False)
+            operation_duration = int((time.monotonic() - operation_started) * 1000)
+            operation_status = "success" if result.returncode == 0 else "failed"
+            record_operation(
+                app_name, "install_apt", operation_status,
+                "Installation APT terminée." if result.returncode == 0 else
+                "Échec de l'installation APT.",
+                app_id=target, source="apt", exit_code=result.returncode,
+                duration_ms=operation_duration,
+                stdout=result.stdout or "", stderr=result.stderr or "")
             if result.returncode == 0:
                 new_version = installed_version(target)
                 record_install(app_name, "apt", target, previous_version, new_version)
