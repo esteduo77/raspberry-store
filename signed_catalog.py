@@ -8,6 +8,8 @@ import binascii
 import json
 import subprocess
 import tempfile
+import urllib.request
+import urllib.parse
 from pathlib import Path
 
 from community_catalog import MAX_CATALOG_BYTES, validate_community_catalog
@@ -135,3 +137,36 @@ def merge_verified_catalog(path, verified):
     finally:
         temporary.unlink(missing_ok=True)
     return added
+
+
+def download_signed_catalog_bundle(url, timeout=20):
+    """Télécharge un paquet signé depuis HTTPS, avec taille et redirection contrôlées."""
+    if not isinstance(url, str) or len(url) > 2048:
+        raise ValueError("Adresse du catalogue invalide.")
+    parsed = urllib.parse.urlparse(url.strip())
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+            or parsed.password or parsed.fragment):
+        raise ValueError("Le catalogue distant doit utiliser une URL HTTPS valide.")
+    request = urllib.request.Request(
+        url.strip(),
+        headers={"User-Agent": "Raspberry-Store", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            final_url = urllib.parse.urlparse(response.geturl())
+            if final_url.scheme != "https" or not final_url.hostname:
+                raise ValueError("La redirection du catalogue a quitté HTTPS.")
+            declared = response.headers.get("Content-Length")
+            if declared and int(declared) > MAX_BUNDLE_BYTES:
+                raise ValueError("Le paquet distant dépasse 1 Mo.")
+            raw = response.read(MAX_BUNDLE_BYTES + 1)
+    except (OSError, urllib.error.URLError, TimeoutError) as error:
+        raise ValueError("Téléchargement du catalogue impossible : " + str(error)) from error
+    if len(raw) > MAX_BUNDLE_BYTES:
+        raise ValueError("Le paquet distant dépasse 1 Mo.")
+    try:
+        bundle = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("Le serveur n'a pas renvoyé un paquet JSON valide.") from error
+    if not isinstance(bundle, dict):
+        raise ValueError("Le paquet distant doit être un objet JSON.")
+    return bundle
