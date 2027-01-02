@@ -1924,8 +1924,11 @@ Categories=Utility;
                             f"Point d'entrée : {chosen_entry}\n\n"
                             "La version native est privilégiée. Vérifie la provenance du ZIP avant de lancer le programme.")
                     self.refresh_icons()
-                    record_operation(name, "install", "success", "Archive installée et raccourci créé.", app_id=app_id, source="zip", exit_code=0, duration_ms=int((time.monotonic() - operation_started) * 1000))
-            return app_id
+                    record_operation(
+                        name, "install", "success", "Archive native/Python installée.",
+                        app_id=app_id, source="zip", exit_code=0,
+                        duration_ms=int((time.monotonic() - operation_started) * 1000))
+                    return app_id
 
                 # Si plusieurs index.html existent, prendre celui situé le moins profondément.
                 min_depth = min(len(path.parts) for path in index_candidates)
@@ -2120,6 +2123,10 @@ Categories=Utility;
                     "Les informations du manifest.json ont été appliquées."
                     + detail_text + "\n\nSon raccourci est sur le bureau.")
             self.refresh_icons()
+            record_operation(
+                name, "install", "success", "Archive web installée.",
+                app_id=app_id, source="zip", exit_code=0,
+                duration_ms=int((time.monotonic() - operation_started) * 1000))
             return app_id
         except Exception as error:
             record_operation(name, "install", "failed", str(error), app_id=app_id, source="zip", duration_ms=int((time.monotonic() - operation_started) * 1000), stderr=str(error))
