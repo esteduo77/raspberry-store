@@ -106,3 +106,61 @@ def update_community_app_metadata(path, name, category, description=None):
                 temporary.unlink(missing_ok=True)
             return item
     raise ValueError("Application communautaire introuvable.")
+
+
+def validate_community_catalog(data):
+    """Analyse un catalogue complet et retourne les erreurs et avertissements sans l'écrire."""
+    errors = []
+    warnings = []
+    if not isinstance(data, dict):
+        return {"valid": False, "errors": ["La racine JSON doit être un objet."],
+                "warnings": [], "valid_count": 0}
+    if data.get("schema_version") != 1:
+        errors.append("Version de schéma absente ou non prise en charge (attendu : 1).")
+    entries = data.get("apps")
+    if not isinstance(entries, list):
+        errors.append("Le champ « apps » doit être une liste.")
+        return {"valid": False, "errors": errors, "warnings": warnings, "valid_count": 0}
+    if not entries:
+        warnings.append("Le catalogue ne contient aucune application.")
+    if len(entries) > MAX_APPS:
+        errors.append(f"Le catalogue dépasse la limite de {MAX_APPS} applications.")
+    seen = set()
+    valid_count = 0
+    known_fields = {"name", "description", "kind", "target", "logo",
+                    "category", "tags", "homepage", "source_url"}
+    for index, item in enumerate(entries, start=1):
+        label = f"Fiche {index}"
+        try:
+            app = validate_community_app(item)
+        except (ValueError, TypeError) as error:
+            errors.append(f"{label} : {error}")
+            continue
+        valid_count += 1
+        key = (app["name"].casefold(), app["kind"], app["target"].casefold())
+        if key in seen:
+            errors.append(f"{label} ({app['name']}) : doublon dans le catalogue.")
+        seen.add(key)
+        if app["name"] != item["name"].strip():
+            warnings.append(f"{label} : espaces inutiles autour du nom.")
+        category = item.get("category")
+        if category is not None and (not isinstance(category, str)
+                                     or not category.strip() or len(category.strip()) > 60):
+            errors.append(f"{label} ({app['name']}) : catégorie invalide (1 à 60 caractères).")
+        tags = item.get("tags")
+        if tags is not None:
+            if (not isinstance(tags, list) or len(tags) > 12
+                    or any(not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 30
+                           for tag in tags)):
+                errors.append(f"{label} ({app['name']}) : tags invalides (12 maximum, 30 caractères chacun).")
+        for field in ("homepage", "source_url"):
+            value = item.get(field)
+            if value is not None:
+                parsed = urlparse(value) if isinstance(value, str) else None
+                if not parsed or parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+                    errors.append(f"{label} ({app['name']}) : {field} doit être une URL HTTPS valide.")
+        unknown = sorted(set(item) - known_fields) if isinstance(item, dict) else []
+        if unknown:
+            warnings.append(f"{label} ({app['name']}) : champs inconnus ignorés : {', '.join(unknown[:5])}.")
+    return {"valid": not errors, "errors": errors, "warnings": warnings,
+            "valid_count": valid_count, "total": len(entries)}
