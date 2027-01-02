@@ -125,5 +125,60 @@ class CatalogIntelligenceTests(unittest.TestCase):
         self.assertEqual([item["package"] for item in result], ["tracked"])
 
 
+    def test_elf_inspection_rejects_non_elf_without_running_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            candidate = Path(folder) / "not-elf"
+            candidate.write_text("not a binary", encoding="utf-8")
+            with patch.object(ci.shutil, "which") as which:
+                result = ci.inspect_elf_dependencies(candidate)
+            self.assertEqual(result["status"], "not-elf")
+            which.assert_not_called()
+
+    @patch.object(ci.shutil, "which", side_effect=lambda name: "/usr/bin/" + name)
+    @patch.object(ci, "_run")
+    def test_elf_inspection_reports_missing_needed_libraries(self, run, _which):
+        with tempfile.TemporaryDirectory() as folder:
+            candidate = Path(folder) / "demo"
+            candidate.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            run.side_effect = [
+                (0, "Machine: AArch64", ""),
+                (0, " 0x00000001 (NEEDED) Shared library: [libc.so.6]\\n"
+                    " 0x00000001 (NEEDED) Shared library: [libmissing.so.1]", ""),
+                (0, "  libc.so.6 (libc6,AArch64) => /lib/libc.so.6", "")
+            ]
+            result = ci.inspect_elf_dependencies(candidate)
+            self.assertEqual(result["status"], "missing")
+            self.assertEqual(result["architecture"], "AArch64")
+            self.assertEqual(result["needed"], ["libc.so.6", "libmissing.so.1"])
+            self.assertEqual(result["missing"], ["libmissing.so.1"])
+            self.assertEqual(run.call_args_list[0].args[0][:2], ["/usr/bin/readelf", "-h"])
+            self.assertEqual(run.call_args_list[1].args[0][:2], ["/usr/bin/readelf", "-d"])
+            self.assertEqual(run.call_args_list[2].args[0][:2], ["/usr/bin/ldconfig", "-p"])
+
+    @patch.object(ci.shutil, "which", return_value="/usr/bin/readelf")
+    @patch.object(ci, "_run")
+    def test_elf_inspection_handles_static_elf_without_needed_entries(self, run, _which):
+        with tempfile.TemporaryDirectory() as folder:
+            candidate = Path(folder) / "static"
+            candidate.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            run.side_effect = [
+                (0, "Machine: AArch64", ""),
+                (0, "There is no dynamic section in this file.", "")
+            ]
+            result = ci.inspect_elf_dependencies(candidate)
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(result["needed"], [])
+            self.assertEqual(result["missing"], [])
+
+    @patch.object(ci.shutil, "which", return_value=None)
+    def test_elf_inspection_reports_missing_readelf(self, _which):
+        with tempfile.TemporaryDirectory() as folder:
+            candidate = Path(folder) / "demo"
+            candidate.write_bytes(b"\\x7fELF" + b"\\x00" * 32)
+            result = ci.inspect_elf_dependencies(candidate)
+            self.assertEqual(result["status"], "unknown")
+            self.assertIn("readelf", result["detail"])
+
+
 if __name__ == "__main__":
     unittest.main()
