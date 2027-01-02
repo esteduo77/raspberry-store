@@ -29,8 +29,9 @@ class ApplicationWorkshopTests(unittest.TestCase):
             self.assertTrue(output.is_file())
             with zipfile.ZipFile(output) as archive:
                 self.assertIn("main.py", archive.namelist())
+                self.assertIn("fichiers/main.py", archive.namelist())
                 self.assertIn("manifest.json", archive.namelist())
-                self.assertIn("print('not executed')", archive.read("main.py").decode())
+                self.assertIn("print('not executed')", archive.read("fichiers/main.py").decode())
 
     def test_archive_path_traversal_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
