@@ -25,7 +25,8 @@ import urllib.error
 import webbrowser
 
 from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
-from install_queue_storage import load_install_queue, save_install_queue\nfrom community_catalog import add_community_app
+from install_queue_storage import load_install_queue, save_install_queue
+from community_catalog import add_community_app
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -2975,7 +2976,8 @@ Categories=Utility;
                 app["target"], app["logo"]))
             self.community_catalog_ids = getattr(self, "community_catalog_ids", set())
             self.community_catalog_ids.add(app["name"].casefold())
-            self.build_recommended_cards_batch()
+            if self._recommended_build_index >= len(self.recommended_apps) - 1:
+                self.build_recommended_cards_batch()
             messagebox.showinfo(
                 "Application ajoutée",
                 app["name"] + " a été ajoutée au catalogue local. "
