@@ -1397,14 +1397,33 @@ Categories=Utility;
                 "N'installe que des fichiers provenant d'une source fiable.\n\n"
                 "Continuer ?"):
             return
-        result = subprocess.run(
-            ["pkexec", "apt", "install", "-y", str(source)],
-            check=False)
+        operation_started = time.monotonic()
+        try:
+            result = subprocess.run(
+                ["pkexec", "apt", "install", "-y", str(source)],
+                capture_output=True, text=True, check=False, timeout=900)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            record_operation(
+                name, "install_deb", "failed", str(error),
+                source="local-deb",
+                duration_ms=int((time.monotonic() - operation_started) * 1000),
+                stderr=str(error))
+            raise RuntimeError("L'installation du paquet DEB a échoué : " + str(error))
+        record_operation(
+            name, "install_deb",
+            "success" if result.returncode == 0 else "failed",
+            "Installation du paquet DEB terminée." if result.returncode == 0
+            else "Installation du paquet DEB annulée ou échouée.",
+            source="local-deb", exit_code=result.returncode,
+            duration_ms=int((time.monotonic() - operation_started) * 1000),
+            stdout=result.stdout or "", stderr=result.stderr or "")
         if result.returncode == 0:
             self.install_status.config(text="Paquet installé : " + name, fg="#16833b")
             messagebox.showinfo("Raspberry Store", name + " a été installé.")
         else:
-            raise RuntimeError("L'installation du paquet DEB a échoué ou a été annulée.")
+            detail = (result.stderr or result.stdout or
+                      "L'installation du paquet DEB a été annulée ou a échoué.")[-1800:]
+            raise RuntimeError(detail)
 
     def find_application_logo(self, folder):
         if not folder or not folder.exists():
@@ -1537,6 +1556,11 @@ Categories=Utility;
         self.create_file_shortcut(
             name, destination, app_id, f'x-terminal-emulator -e bash "{target}"',
             icon=selected_icon, terminal=False)
+        record_operation(
+            name, "register_script", "success",
+            "Script copié dans les applications gérées et raccourci créé. "
+            "Le script n'a pas été exécuté pendant l'installation.",
+            app_id=app_id, source="local-shell-script")
         self.install_status.config(text="Script ajouté : " + name, fg="#16833b")
         messagebox.showwarning(
             "Script ajouté",
