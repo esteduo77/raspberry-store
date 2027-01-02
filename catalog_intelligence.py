@@ -324,7 +324,7 @@ def inspect_elf_dependencies(path, *, readelf="readelf", ldconfig="ldconfig"):
 
     if not shutil.which(readelf):
         result.update(label="readelf indisponible",
-                      detail="Installe binutils pour analyser les dépendances ELF.")
+                      detail="readelf (fourni par binutils) est nécessaire pour analyser les dépendances ELF.")
         return result
     code, header, error = _run([readelf, "-h", str(target)], timeout=12)
     if code != 0:
