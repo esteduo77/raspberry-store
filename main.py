@@ -1224,7 +1224,21 @@ class RaspberryStore:
             if uninstaller is None:
                 raise RuntimeError(
                     "Aucun désinstallateur sûr n'est disponible pour ce type d'application.")
-            uninstaller(safe_folder, app_id, name)
+            operation_started = time.monotonic()
+            try:
+                uninstaller(safe_folder, app_id, name)
+            except Exception as error:
+                record_operation(
+                    name, "uninstall", "failed", str(error),
+                    app_id=app_id, source=str(metadata.get("kind") or "managed"),
+                    duration_ms=int((time.monotonic() - operation_started) * 1000),
+                    stderr=str(error))
+                raise
+            record_operation(
+                name, "uninstall", "success", "Fichiers gérés et raccourcis retirés.",
+                app_id=app_id, source=str(metadata.get("kind") or "managed"),
+                exit_code=0,
+                duration_ms=int((time.monotonic() - operation_started) * 1000))
             self.refresh_installed_apps()
             self.refresh_icons()
             self.install_status.config(text="Désinstallation complète : " + name, fg="#16833b")
