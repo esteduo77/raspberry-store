@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from community_catalog import add_community_app, validate_community_app
+from community_catalog import add_community_app, update_community_app_metadata, validate_community_app
 
 
 class CommunityCatalogTests(unittest.TestCase):
@@ -55,6 +55,25 @@ class CommunityCatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 add_community_app(path, self.valid_app(target=";bad"))
             self.assertEqual(path.read_text(encoding="utf-8"), before)
+
+    def test_updates_category_and_description(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "catalog.json"
+            add_community_app(path, self.valid_app())
+            updated = update_community_app_metadata(
+                path, "Firefox", "Navigateurs", "Navigateur modifié")
+            data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(updated["category"], "Navigateurs")
+        self.assertEqual(data["apps"][0]["description"], "Navigateur modifié")
+
+    def test_rejects_empty_or_long_category(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "catalog.json"
+            add_community_app(path, self.valid_app())
+            with self.assertRaises(ValueError):
+                update_community_app_metadata(path, "Firefox", " ")
+            with self.assertRaises(ValueError):
+                update_community_app_metadata(path, "Firefox", "x" * 61)
 
 
 if __name__ == "__main__":
