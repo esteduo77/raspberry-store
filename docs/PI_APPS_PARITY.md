@@ -92,3 +92,15 @@ Le bouton « Synchroniser catalogue distant » télécharge un paquet JSON depui
 Après vérification Ed25519, Raspberry Store affiche la version et le nombre de fiches avant de demander confirmation. Les nouvelles fiches sont fusionnées au catalogue local, sans écraser les fiches existantes. La version signée acceptée est conservée lors des imports locaux pour éviter de réinitialiser le contrôle anti-retour arrière.
 
 Il n'existe pas encore d'URL officielle ni de clé de signature officielle intégrée au projet : la synchronisation est donc configurée manuellement et ne se lance pas automatiquement à l'ouverture.
+
+
+### Diagnostic OS et architecture
+
+L'onglet « Diagnostic Pi 4 » affiche maintenant le système détecté depuis `/etc/os-release`, sa version et l'architecture Debian retournée par `dpkg --print-architecture` (avec repli sur l'architecture Python si dpkg n'est pas disponible). Le fichier os-release est lu comme des données ; il n'est jamais exécuté.
+
+Les fiches communautaires peuvent déclarer :
+- `supported_architectures` : par exemple `["arm64", "armhf"]` ;
+- `supported_os` : identifiants de distributions acceptés, par exemple `["raspbian", "debian"]` ;
+- `min_os_version` : version numérique minimale, par exemple `"12"`.
+
+Le diagnostic signale les contraintes incompatibles. Lorsque les contraintes déclarées sont satisfaites, il précise que le lancement réel reste à tester. Une fiche sans contraintes reste « non vérifiée » : Raspberry Store ne prétend pas certifier une compatibilité universelle.
