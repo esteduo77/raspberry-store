@@ -4601,7 +4601,8 @@ Categories=Utility;
             def finish():
                 self.compatibility_list.delete(0, tk.END)
                 self.compatibility_entries = results
-                counts = {"repo": 0, "unknown": 0, "incompatible": 0}
+                counts = {"repo": 0, "unknown": 0, "incompatible": 0,
+                          "declared-compatible": 0}
                 for name, kind, target, logo, result in results:
                     counts[result["status"]] = counts.get(result["status"], 0) + 1
                     if "installed" in result:
@@ -4612,7 +4613,9 @@ Categories=Utility;
                         tk.END, "{}  •  {}  •  {} — {}".format(installed_state, result["label"], name, result["detail"]))
                 self.compatibility_status.config(
                     text=f"Analyse terminée : {counts['repo']} disponibles selon les dépôts, "
-                         f"{counts['unknown']} non vérifiées, {counts['incompatible']} incompatibles. "
+                         f"{counts['unknown']} non vérifiées, "
+                         f"{counts['declared-compatible']} conformes aux contraintes déclarées, "
+                         f"{counts['incompatible']} incompatibles. "
                          f" Système : {profile.get('os_name', 'Linux')} · "
                          f"architecture : {profile.get('architecture', 'inconnue')}. "
                          "La présence dans APT ne prouve pas que l'application se lance correctement.")
