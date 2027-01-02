@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import system_profile, assess_declared_compatibility, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
+from catalog_intelligence import system_profile, assess_declared_compatibility, inspect_elf_dependencies, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
@@ -4547,6 +4547,8 @@ Categories=Utility;
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         tk.Button(actions, text="Historique", command=self.show_app_history,
                   font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
+        tk.Button(actions, text="Analyser un binaire ELF", command=self.inspect_selected_elf,
+                  font=("Arial", 9), padx=8, pady=8).pack(side="left", padx=4)
         self.compatibility_list = tk.Listbox(p, height=18, font=("Arial", 9),
                                              selectmode=tk.EXTENDED, exportselection=False)
         self.compatibility_list.pack(fill="both", expand=True, padx=14, pady=8)
@@ -4624,6 +4626,31 @@ Categories=Utility;
             except tk.TclError:
                 pass
         threading.Thread(target=worker, daemon=True).start()
+
+    def inspect_selected_elf(self):
+        """Analyse un fichier choisi sans jamais l'exécuter."""
+        filename = filedialog.askopenfilename(
+            title="Choisir un binaire ELF à analyser",
+            filetypes=[("Tous les fichiers", "*")])
+        if not filename:
+            return
+        result = inspect_elf_dependencies(filename)
+        lines = [
+            result["label"],
+            "Fichier : " + result["path"],
+            "Architecture ELF : " + (result.get("architecture") or "non déterminée"),
+        ]
+        if result.get("needed"):
+            lines.append("Bibliothèques demandées : " + ", ".join(result["needed"]))
+        if result.get("missing"):
+            lines.append("Bibliothèques absentes du cache : " + ", ".join(result["missing"]))
+        if result.get("detail"):
+            lines.append(result["detail"])
+        lines.append(
+            "Analyse statique uniquement : aucun code du fichier n'a été exécuté. "
+            "Les chargements dynamiques effectués par l'application et les bibliothèques "
+            "fournies dans ses propres dossiers ne sont pas tous détectables.")
+        messagebox.showinfo("Diagnostic des dépendances ELF", "\\n\\n".join(lines))
 
     def show_app_history(self):
         entries = read_history()
