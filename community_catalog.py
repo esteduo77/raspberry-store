@@ -55,6 +55,24 @@ def validate_community_app(item):
             if not parsed or parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
                 raise ValueError(field + " doit être une URL HTTPS valide.")
             app[field] = value.strip()
+    if "supported_architectures" in item:
+        values = item["supported_architectures"]
+        allowed = {"arm64", "armhf", "amd64", "i386", "all"}
+        if (not isinstance(values, list) or len(values) > 8
+                or any(not isinstance(value, str) or value not in allowed for value in values)):
+            raise ValueError("Liste supported_architectures invalide.")
+        app["supported_architectures"] = list(dict.fromkeys(values))
+    if "supported_os" in item:
+        values = item["supported_os"]
+        if (not isinstance(values, list) or len(values) > 12
+                or any(not isinstance(value, str) or not re.fullmatch(r"[a-z0-9._-]{1,40}", value.lower()) for value in values)):
+            raise ValueError("Liste supported_os invalide.")
+        app["supported_os"] = list(dict.fromkeys(value.lower() for value in values))
+    if "min_os_version" in item:
+        value = item["min_os_version"]
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]+(?:\\.[0-9]+){0,3}", value):
+            raise ValueError("min_os_version doit être une version numérique, par exemple 12.")
+        app["min_os_version"] = value
     return app
 
 
