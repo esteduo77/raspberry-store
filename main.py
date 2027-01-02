@@ -26,7 +26,7 @@ import webbrowser
 
 from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
-from community_catalog import add_community_app
+from community_catalog import add_community_app, update_community_app_metadata
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -2134,6 +2134,9 @@ Categories=Utility;
         messagebox.showinfo("Format non installable ici", detail)
 
     def recommended_category_for(self, app_name, kind):
+        override = getattr(self, "community_category_overrides", {}).get(app_name.casefold())
+        if override:
+            return override
         name = app_name.casefold()
         if "mini ia locale" in name:
             return "IA & assistants"
@@ -2757,6 +2760,9 @@ Categories=Utility;
         tk.Button(batch_row, text="Créer une fiche",
                   command=self.create_community_app, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Modifier catégories",
+                  command=self.edit_community_metadata, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         tk.Button(batch_row, text="Exporter modèle",
                   command=self.export_community_template, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
@@ -2807,6 +2813,7 @@ Categories=Utility;
     def load_community_catalog(self):
         """Ajoute les entrées communautaires locales après validation stricte."""
         self.community_catalog_ids = set()
+        self.community_category_overrides = {}
         if not COMMUNITY_CATALOG.is_file():
             return
         try:
@@ -2848,6 +2855,9 @@ Categories=Utility;
                     continue
                 existing.add(key)
                 accepted.append((name.strip(), description.strip(), kind, target, logo))
+                category = item.get("category")
+                if isinstance(category, str) and category.strip() and len(category.strip()) <= 60:
+                    self.community_category_overrides[name.strip().casefold()] = category.strip()
             self.recommended_apps.extend(accepted)
             self.community_catalog_ids = {item[0].casefold() for item in accepted}
         except Exception as error:
@@ -2992,6 +3002,80 @@ Categories=Utility;
                 parent=self.root)
         except (OSError, ValueError, json.JSONDecodeError) as error:
             messagebox.showerror("Fiche non ajoutée", str(error), parent=self.root)
+
+    def edit_community_metadata(self):
+        """Éditeur des catégories et descriptions des applications communautaires."""
+        if not COMMUNITY_CATALOG.is_file():
+            messagebox.showinfo("Catalogue vide", "Aucune fiche communautaire à modifier.", parent=self.root)
+            return
+        try:
+            data = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+            entries = data.get("apps", []) if isinstance(data, dict) else []
+            entries = [item for item in entries if isinstance(item, dict)
+                       and isinstance(item.get("name"), str)]
+            if not entries:
+                messagebox.showinfo("Catalogue vide", "Aucune fiche communautaire à modifier.", parent=self.root)
+                return
+            dialog = tk.Toplevel(self.root)
+            dialog.title("Catégories et métadonnées")
+            dialog.geometry("620x460")
+            dialog.transient(self.root)
+            dialog.configure(bg="white")
+            tk.Label(dialog, text="Application communautaire", bg="white",
+                     font=("Arial", 10, "bold")).pack(anchor="w", padx=16, pady=(14, 4))
+            names = tk.Listbox(dialog, height=9, exportselection=False)
+            names.pack(fill="x", padx=16)
+            for item in entries:
+                names.insert(tk.END, item["name"])
+            category_var = tk.StringVar()
+            description_var = tk.StringVar()
+            tk.Label(dialog, text="Catégorie", bg="white").pack(anchor="w", padx=16, pady=(12, 2))
+            category_entry = tk.Entry(dialog, textvariable=category_var)
+            category_entry.pack(fill="x", padx=16)
+            tk.Label(dialog, text="Description (500 caractères maximum)", bg="white").pack(
+                anchor="w", padx=16, pady=(10, 2))
+            description_entry = tk.Entry(dialog, textvariable=description_var)
+            description_entry.pack(fill="x", padx=16)
+            def load_selected(_event=None):
+                selection = names.curselection()
+                if not selection:
+                    return
+                item = entries[selection[0]]
+                category_var.set(item.get("category") or self.recommended_category_for(
+                    item["name"], item.get("kind", "webapp")))
+                description_var.set(item.get("description", ""))
+            def save_selected():
+                selection = names.curselection()
+                if not selection:
+                    messagebox.showwarning("Sélection requise", "Choisis une application.", parent=dialog)
+                    return
+                item = entries[selection[0]]
+                try:
+                    updated = update_community_app_metadata(
+                        COMMUNITY_CATALOG, item["name"], category_var.get(), description_var.get())
+                    self.community_category_overrides[item["name"].casefold()] = updated["category"]
+                    for index, app in enumerate(self.recommended_apps):
+                        if app[0].casefold() == item["name"].casefold():
+                            self.recommended_apps[index] = (
+                                app[0], updated["description"], app[2], app[3], app[4])
+                    self._recommended_build_index = 0
+                    for card, _, _ in self.recommended_card_entries:
+                        card.destroy()
+                    self.recommended_card_entries.clear()
+                    self.build_recommended_cards_batch()
+                    messagebox.showinfo("Métadonnées enregistrées",
+                                        "La catégorie et la description ont été enregistrées.",
+                                        parent=dialog)
+                except (OSError, ValueError, json.JSONDecodeError) as error:
+                    messagebox.showerror("Modification impossible", str(error), parent=dialog)
+            names.bind("<<ListboxSelect>>", load_selected)
+            tk.Button(dialog, text="Enregistrer les modifications", command=save_selected,
+                      bg="#e52535", fg="white", relief="flat", padx=12, pady=8).pack(
+                          anchor="e", padx=16, pady=16)
+            names.selection_set(0)
+            load_selected()
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            messagebox.showerror("Catalogue illisible", str(error), parent=self.root)
 
     def export_community_template(self):
         filename = filedialog.asksaveasfilename(
