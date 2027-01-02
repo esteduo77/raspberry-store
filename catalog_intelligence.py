@@ -171,11 +171,29 @@ def installed_version(package):
 
 
 def uninstall_apt(package):
+    started = time.monotonic()
     if not shutil.which("pkexec"):
         raise RuntimeError("pkexec est indisponible.")
-    result = subprocess.run(["pkexec", "apt", "remove", "-y", package], check=False, timeout=900)
+    try:
+        result = subprocess.run(
+            ["pkexec", "apt", "remove", "-y", package],
+            check=False, timeout=900, capture_output=True, text=True)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        record_operation(
+            package, "uninstall", "failed", str(error),
+            source="apt", duration_ms=int((time.monotonic() - started) * 1000),
+            stderr=str(error))
+        raise
+    record_operation(
+        package, "uninstall",
+        "success" if result.returncode == 0 else "failed",
+        "Désinstallation APT terminée." if result.returncode == 0
+        else "Désinstallation APT annulée ou échouée.",
+        source="apt", exit_code=result.returncode,
+        duration_ms=int((time.monotonic() - started) * 1000),
+        stdout=result.stdout, stderr=result.stderr)
     if result.returncode != 0:
-        raise RuntimeError("Désinstallation annulée ou échouée.")
+        raise RuntimeError((result.stderr or "Désinstallation annulée ou échouée.")[-1800:])
     record_install(package, "apt", package, action="uninstall")
     return True
 
