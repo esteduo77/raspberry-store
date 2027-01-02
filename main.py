@@ -24,7 +24,8 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates\nfrom install_queue_storage import load_install_queue, save_install_queue
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
+from install_queue_storage import load_install_queue, save_install_queue
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -32,7 +33,8 @@ APPS = BASE / "applications"
 ICONS = BASE / "icones"
 BACKUPS = BASE / "sauvegardes"
 COMMUNITY_CATALOG = BASE / "catalogue-communautaire.json"
-SETTINGS_FILE = BASE / "settings.json"\nINSTALL_QUEUE_FILE = BASE / "install-queue.json"
+SETTINGS_FILE = BASE / "settings.json"
+INSTALL_QUEUE_FILE = BASE / "install-queue.json"
 DEFAULT_SETTINGS = {
     "desktop_notifications": True,
     "check_github_updates_when_opening": True,
