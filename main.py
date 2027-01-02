@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import system_profile, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
+from catalog_intelligence import system_profile, assess_declared_compatibility, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
@@ -2826,6 +2826,7 @@ Categories=Utility;
         """Ajoute les entrées communautaires locales après validation stricte."""
         self.community_catalog_ids = set()
         self.community_category_overrides = {}
+        self.community_compatibility_metadata = {}
         if not COMMUNITY_CATALOG.is_file():
             return
         try:
@@ -2867,6 +2868,13 @@ Categories=Utility;
                     continue
                 existing.add(key)
                 accepted.append((name.strip(), description.strip(), kind, target, logo))
+                compatibility_fields = {
+                    key: item[key] for key in
+                    ("supported_architectures", "supported_os", "min_os_version")
+                    if key in item
+                }
+                if compatibility_fields:
+                    self.community_compatibility_metadata[name.strip().casefold()] = compatibility_fields
                 category = item.get("category")
                 if isinstance(category, str) and category.strip() and len(category.strip()) <= 60:
                     self.community_category_overrides[name.strip().casefold()] = category.strip()
@@ -4573,6 +4581,15 @@ Categories=Utility;
             for name, description, kind, target, logo in apps:
                 result = audit_app(name, kind, target)
                 result["system_profile"] = profile
+                declared = assess_declared_compatibility(
+                    getattr(self, "community_compatibility_metadata", {}).get(name.casefold(), {}),
+                    profile)
+                if declared["status"] == "incompatible":
+                    result.update(declared)
+                elif declared["status"] == "declared-compatible" and result["status"] == "unknown":
+                    result.update(declared)
+                elif declared["status"] == "declared-compatible":
+                    result["declared_compatibility"] = declared
                 if kind == "apt":
                     result["installed"] = is_apt_installed(target)
                 elif kind == "flatpak":
