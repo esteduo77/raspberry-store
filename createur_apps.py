@@ -267,6 +267,8 @@ def create_package(sources, name=None, output_dir="."):
     content.update({"fichiers/" + relative: value for relative, value in files.items()})
     program_path = "fichiers/" + program
     if mode == "python":
+        if "requirements.txt" in files:
+            content["requirements.txt"] = files["requirements.txt"]
         known, unknown = python_dependencies(files)
         if "requirements.txt" not in files and known:
             content["requirements.txt"] = ("\n".join(known) + "\n").encode()
