@@ -103,5 +103,23 @@ class CommunityCatalogTests(unittest.TestCase):
         self.assertEqual(result["category"], "Navigateurs")
         self.assertEqual(result["tags"], ["internet"])
 
+    def test_preserves_declared_compatibility_fields(self):
+        item = self.valid_app(
+            supported_architectures=["arm64", "armhf"],
+            supported_os=["raspbian", "debian"],
+            min_os_version="12")
+        result = validate_community_app(item)
+        self.assertEqual(result["supported_architectures"], ["arm64", "armhf"])
+        self.assertEqual(result["supported_os"], ["raspbian", "debian"])
+        self.assertEqual(result["min_os_version"], "12")
+
+    def test_rejects_invalid_compatibility_metadata(self):
+        with self.assertRaises(ValueError):
+            validate_community_app(self.valid_app(
+                supported_architectures=["arm64; apt install something"]))
+        with self.assertRaises(ValueError):
+            validate_community_app(self.valid_app(min_os_version="12;bad"))
+
+
 if __name__ == "__main__":
     unittest.main()
