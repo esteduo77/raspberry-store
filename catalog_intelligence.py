@@ -148,7 +148,7 @@ def record_operation(name, action, status, detail="", *, app_id="", source="",
     if duration_ms is not None:
         entry["duration_ms"] = max(0, int(duration_ms))
     with OPERATIONS_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry, ensure_ascii=False) + "\\n")
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def read_operations(limit=100):
