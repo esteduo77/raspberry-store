@@ -2931,9 +2931,21 @@ Categories=Utility;
                     added.append(validate_community_app(item))
             if len(current) + len(added) > 200:
                 raise ValueError("Le catalogue local ne peut pas dépasser 200 entrées communautaires.")
-            COMMUNITY_CATALOG.write_text(
-                json.dumps({"schema_version": 1, "apps": current + added},
-                           ensure_ascii=False, indent=2), encoding="utf-8")
+            local_payload = {"schema_version": 1, "apps": current + added}
+            if COMMUNITY_CATALOG.exists():
+                old_data = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+                if isinstance(old_data, dict):
+                    signed_version = old_data.get("signed_catalog_version", 0)
+                    if isinstance(signed_version, int) and not isinstance(signed_version, bool):
+                        local_payload["signed_catalog_version"] = signed_version
+            temporary_catalog = COMMUNITY_CATALOG.with_name(COMMUNITY_CATALOG.name + ".tmp")
+            try:
+                temporary_catalog.write_text(
+                    json.dumps(local_payload, ensure_ascii=False, indent=2) + "\\n",
+                    encoding="utf-8")
+                temporary_catalog.replace(COMMUNITY_CATALOG)
+            finally:
+                temporary_catalog.unlink(missing_ok=True)
             self.recommended_apps = [item for item in self.recommended_apps
                                      if item[0].casefold() not in getattr(self, "community_catalog_ids", set())]
             self.load_community_catalog()
