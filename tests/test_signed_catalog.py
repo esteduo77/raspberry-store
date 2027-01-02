@@ -76,6 +76,60 @@ class SignedCatalogTests(unittest.TestCase):
                     verify_signed_catalog_bundle(bundle, key)
                 run.assert_not_called()
 
+    def test_download_accepts_bounded_https_json(self):
+        class FakeResponse:
+            headers = {"Content-Length": "2"}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def geturl(self):
+                return "https://catalog.example/catalog.json"
+            def read(self, size=-1):
+                return b"{}"
+        with patch("signed_catalog.urllib.request.urlopen",
+                   return_value=FakeResponse()):
+            self.assertEqual(download_signed_catalog_bundle(
+                "https://catalog.example/catalog.json"), {})
+
+    def test_download_rejects_non_https_url(self):
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            download_signed_catalog_bundle("http://catalog.example/catalog.json")
+
+    def test_download_rejects_https_downgrade_redirect(self):
+        class FakeResponse:
+            headers = {}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def geturl(self):
+                return "http://catalog.example/catalog.json"
+            def read(self, size=-1):
+                return b"{}"
+        with patch("signed_catalog.urllib.request.urlopen",
+                   return_value=FakeResponse()):
+            with self.assertRaisesRegex(ValueError, "quitté HTTPS"):
+                download_signed_catalog_bundle(
+                    "https://catalog.example/catalog.json")
+
+    def test_download_rejects_oversized_content(self):
+        class FakeResponse:
+            headers = {}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def geturl(self):
+                return "https://catalog.example/catalog.json"
+            def read(self, size=-1):
+                return b"x" * (1024 * 1024 + 1)
+        with patch("signed_catalog.urllib.request.urlopen",
+                   return_value=FakeResponse()):
+            with self.assertRaisesRegex(ValueError, "dépasse 1 Mo"):
+                download_signed_catalog_bundle(
+                    "https://catalog.example/catalog.json")
+
     def test_merge_records_version_and_blocks_downgrade(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "catalog.json"
