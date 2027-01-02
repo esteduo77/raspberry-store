@@ -4548,9 +4548,18 @@ Categories=Utility;
                 raise RuntimeError(remote.stderr.strip() or "Impossible d'ajouter Flathub.")
 
             self.install_status.config(text="Installation de " + app_name + "…", fg="#777777")
+            operation_started = time.monotonic()
             result = subprocess.run(
                 [flatpak, "--user", "install", "--noninteractive", "-y", "flathub", app_id],
                 capture_output=True, text=True, check=False, timeout=900)
+            record_operation(
+                app_name, "install_flatpak",
+                "success" if result.returncode == 0 else "failed",
+                "Installation Flatpak terminée." if result.returncode == 0 else
+                "Échec de l'installation Flatpak.",
+                app_id=app_id, source="flathub", exit_code=result.returncode,
+                duration_ms=int((time.monotonic() - operation_started) * 1000),
+                stdout=result.stdout or "", stderr=result.stderr or "")
             if result.returncode != 0:
                 raise RuntimeError(
                     result.stderr.strip() or result.stdout.strip() or
