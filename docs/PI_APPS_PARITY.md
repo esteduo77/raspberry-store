@@ -129,3 +129,6 @@ Dans « Mes applications installées », le bouton « Inspecter le script » aff
 ### Aperçu avant désinstallation
 
 Avant de supprimer une application gérée, Raspberry Store affiche un aperçu de son dossier : nombre d'éléments, taille totale des fichiers ordinaires, liste limitée des chemins et raccourcis du bureau concernés. La suppression ne commence qu'après confirmation explicite. Les dépendances applicatives déclarées continuent de bloquer la suppression lorsqu'elles sont encore utilisées. Cet aperçu concerne les fichiers gérés par Raspberry Store ; il ne prétend pas inventorier les données externes ni les effets secondaires d'un programme de désinstallation tiers.
+
+
+Compléments de finition : l'aperçu est affiché dans une fenêtre défilante, avec les chemins recensés (jusqu'à 500 éléments affichés), le nombre d'éléments omis, la taille des fichiers ordinaires, les éléments inaccessibles et les raccourcis réellement présents. Les liens symboliques sont signalés sans suivre leur cible ni inclure la taille de celle-ci. Le périmètre précise que les paquets système APT/Flatpak ne sont pas désinstallés par cette action. Le chemin du dossier est revalidé après confirmation. Des tests unitaires couvrent l'inventaire, la limite d'affichage et les liens symboliques.
