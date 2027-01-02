@@ -42,6 +42,29 @@ class CatalogIntelligenceTests(unittest.TestCase):
         result = ci.audit_app("Example", "apt", "missing")
         self.assertEqual(result["status"], "unknown")
 
+    def test_operation_log_keeps_valid_entries_when_one_line_is_corrupt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "operations.jsonl"
+            with patch.object(ci, "OPERATIONS_FILE", log):
+                ci.record_operation("Demo", "install", "success", "OK",
+                                    app_id="org.demo.App", source="flatpak",
+                                    exit_code=0, duration_ms=1250)
+                with log.open("a", encoding="utf-8") as stream:
+                    stream.write("{ligne invalide}\\n")
+                ci.record_operation("Second", "update", "failed", "Erreur")
+                entries = ci.read_operations()
+            self.assertEqual(len(entries), 2)
+            self.assertEqual(entries[0]["app_id"], "org.demo.App")
+            self.assertEqual(entries[0]["source"], "flatpak")
+            self.assertEqual(entries[0]["exit_code"], 0)
+            self.assertEqual(entries[0]["duration_ms"], 1250)
+            self.assertEqual(entries[1]["name"], "Second")
+
+    def test_operation_log_rejects_invalid_limits(self):
+        self.assertEqual(ci.read_operations(0), [])
+        self.assertEqual(ci.read_operations(-1), [])
+        self.assertEqual(ci.read_operations(True), [])
+
     @patch.object(ci, "read_history", return_value=[
         {"kind": "apt", "action": "install", "target": "tracked"},
         {"kind": "apt", "action": "remove", "target": "ignored"}
