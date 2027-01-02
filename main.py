@@ -766,6 +766,8 @@ class RaspberryStore:
         buttons.pack(pady=10)
         tk.Button(buttons, text="Actualiser", command=self.refresh_installed_apps,
                   font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
+        tk.Button(buttons, text="Détails", command=self.show_selected_app_details,
+                  font=("Arial", 10, "bold"), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Ouvrir le dossier", command=self.open_selected_app_folder,
                   font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Restaurer une sauvegarde", command=self.restore_selected_app,
@@ -816,6 +818,99 @@ class RaspberryStore:
             text=f"{count} application(s) gérée(s) par Raspberry Store. "
                  "La suppression retire les fichiers de l'application et son raccourci, "
                  "pas les paquets système.")
+
+    def show_selected_app_details(self):
+        """Affiche les métadonnées et l'inventaire local sans exécuter l'application."""
+        selection = self.apps_list.curselection()
+        if not selection:
+            messagebox.showinfo("Détails", "Sélectionne une application.")
+            return
+        folder, app_id, display_name = self.installed_app_entries[selection[0]]
+        metadata = {}
+        metadata_file = folder / "application.json"
+        if metadata_file.is_file():
+            try:
+                loaded = json.loads(metadata_file.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    metadata = loaded
+            except (OSError, json.JSONDecodeError):
+                messagebox.showwarning(
+                    "Métadonnées illisibles",
+                    "Le fichier application.json est absent ou invalide. "
+                    "L'inventaire du dossier reste disponible.")
+        try:
+            safe_folder = folder.resolve(strict=True)
+            if safe_folder.parent != APPS.resolve() or safe_folder == APPS.resolve():
+                raise ValueError("Le dossier ne se trouve pas dans le répertoire géré.")
+            files = [item for item in safe_folder.rglob("*") if item.is_file()]
+            total_bytes = sum(item.stat().st_size for item in files)
+        except (OSError, ValueError) as error:
+            messagebox.showerror("Détails indisponibles", str(error))
+            return
+
+        def human_size(value):
+            amount = float(value)
+            for unit in ("o", "Ko", "Mo", "Go", "To"):
+                if amount < 1024 or unit == "To":
+                    return f"{amount:.1f} {unit}" if unit != "o" else f"{int(amount)} o"
+                amount /= 1024
+            return str(value)
+
+        kind = str(metadata.get("kind") or "non renseigné")
+        version = str(metadata.get("version") or "non renseignée")
+        architecture = str(metadata.get("architecture") or "non renseignée")
+        installed_at = metadata.get("installed_at")
+        try:
+            installed_label = time.strftime(
+                "%d/%m/%Y à %H:%M", time.localtime(int(installed_at)))
+        except (TypeError, ValueError, OverflowError, OSError):
+            installed_label = "non renseignée"
+        dependencies = metadata.get("dependencies", [])
+        if not isinstance(dependencies, list):
+            dependencies = []
+        dependencies_text = ", ".join(str(item) for item in dependencies[:50]) or "Aucune déclarée"
+        source = str(metadata.get("source") or metadata.get("github_repo") or
+                     metadata.get("update_url") or metadata.get("update_manifest_url") or
+                     "Non renseignée")
+        entrypoint = str(metadata.get("entrypoint") or metadata.get("filename") or
+                         metadata.get("command") or "Non renseigné")
+        shortcut = DESKTOP / f"Raspberry-Store-{app_id}.desktop"
+        shortcut_status = "Présent" if shortcut.is_file() else "Absent"
+        lines = [
+            f"Application : {display_name}",
+            f"Identifiant : {app_id}",
+            f"Type d'installation : {kind}",
+            f"Version : {version}",
+            f"Architecture enregistrée : {architecture}",
+            f"Date d'installation : {installed_label}",
+            f"Source : {source}",
+            f"Point d'entrée : {entrypoint}",
+            f"Dossier : {safe_folder}",
+            f"Raccourci du bureau : {shortcut_status}",
+            f"Fichiers : {len(files)}",
+            f"Taille totale : {human_size(total_bytes)}",
+            f"Dépendances déclarées : {dependencies_text}",
+            f"SHA-256 de l'archive : {metadata.get('sha256') or 'Non enregistré'}",
+            f"SHA-256 de l'installation : {metadata.get('installed_tree_sha256') or 'Non enregistré'}",
+        ]
+        window = tk.Toplevel(self.root)
+        window.title("Détails — " + display_name)
+        window.geometry("760x560")
+        window.minsize(560, 400)
+        window.transient(self.root)
+        frame = tk.Frame(window, bg="white")
+        frame.pack(fill="both", expand=True, padx=14, pady=14)
+        tk.Label(frame, text=display_name, bg="white", fg="#202124",
+                 font=("Arial", 16, "bold")).pack(anchor="w", pady=(0, 8))
+        text_area = tk.Text(frame, wrap="word", font=("Arial", 10), padx=10, pady=10)
+        scrollbar = tk.Scrollbar(frame, command=text_area.yview)
+        text_area.configure(yscrollcommand=scrollbar.set)
+        text_area.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        text_area.insert("1.0", "\n".join(lines))
+        text_area.configure(state="disabled")
+        tk.Button(window, text="Fermer", command=window.destroy,
+                  font=("Arial", 10), padx=18, pady=8).pack(pady=(0, 12))
 
     def open_selected_app_folder(self):
         selection = self.apps_list.curselection()
