@@ -1,0 +1,85 @@
+"""Vérification cryptographique des catalogues communautaires signés.
+
+Le fichier de clé publique doit être obtenu séparément depuis une source de confiance.
+La signature Ed25519 est vérifiée par OpenSSL; aucun contenu du catalogue n'est exécuté.
+"""
+import base64
+import binascii
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+from community_catalog import MAX_CATALOG_BYTES, validate_community_catalog
+
+MAX_BUNDLE_BYTES = 1024 * 1024
+BUNDLE_SCHEMA_VERSION = 1
+
+
+def canonical_signed_payload(bundle):
+    """Retourne les octets canoniques couverts par la signature."""
+    fields = {
+        "bundle_schema_version": bundle["bundle_schema_version"],
+        "catalog_version": bundle["catalog_version"],
+        "generated_at": bundle["generated_at"],
+        "catalog": bundle["catalog"],
+    }
+    return json.dumps(fields, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+
+def verify_signed_catalog_bundle(bundle, public_key_path, minimum_version=0,
+                                 openssl="openssl"):
+    """Vérifie format, version, catalogue et signature Ed25519."""
+    if not isinstance(bundle, dict):
+        raise ValueError("Le paquet signé doit être un objet JSON.")
+    version = bundle.get("catalog_version")
+    generated_at = bundle.get("generated_at")
+    if bundle.get("bundle_schema_version") != BUNDLE_SCHEMA_VERSION:
+        raise ValueError("Version de paquet signé non prise en charge.")
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ValueError("Numéro de version du catalogue invalide.")
+    if isinstance(minimum_version, bool) or not isinstance(minimum_version, int):
+        raise ValueError("Version minimale locale invalide.")
+    if version <= minimum_version:
+        raise ValueError("Cette version n'est pas plus récente que la version déjà acceptée.")
+    if isinstance(generated_at, bool) or not isinstance(generated_at, int) or generated_at <= 0:
+        raise ValueError("Date de génération invalide.")
+    catalog = bundle.get("catalog")
+    report = validate_community_catalog(catalog)
+    if report["errors"] or not catalog.get("apps"):
+        raise ValueError("Catalogue signé invalide : " + "; ".join(report["errors"][:8]))
+    encoded = bundle.get("signature")
+    if not isinstance(encoded, str) or len(encoded) > 256:
+        raise ValueError("Signature absente ou invalide.")
+    try:
+        signature = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise ValueError("La signature n'est pas un Base64 valide.") from error
+    if len(signature) != 64:
+        raise ValueError("La signature Ed25519 doit faire 64 octets.")
+    key = Path(public_key_path)
+    if not key.is_file() or key.stat().st_size > 64 * 1024:
+        raise ValueError("Clé publique absente ou trop volumineuse.")
+    payload = canonical_signed_payload(bundle)
+    with tempfile.TemporaryDirectory(prefix="raspberry-store-signature-") as folder:
+        payload_file = Path(folder) / "payload.json"
+        signature_file = Path(folder) / "signature.bin"
+        payload_file.write_bytes(payload)
+        signature_file.write_bytes(signature)
+        try:
+            result = subprocess.run(
+                [openssl, "pkeyutl", "-verify", "-pubin", "-inkey", str(key),
+                 "-sigfile", str(signature_file), "-rawin", "-in", str(payload_file)],
+                capture_output=True, text=True, timeout=15, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ValueError("OpenSSL est indisponible ou la vérification a expiré.") from error
+    if result.returncode != 0:
+        raise ValueError("Signature invalide : le catalogue n'est pas authentifié par cette clé.")
+    return {
+        "catalog": catalog,
+        "catalog_version": version,
+        "generated_at": generated_at,
+        "valid_count": report["valid_count"],
+        "warnings": report["warnings"],
+    }
