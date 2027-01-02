@@ -872,6 +872,8 @@ class RaspberryStore:
                   font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Détails", command=self.show_selected_app_details,
                   font=("Arial", 10, "bold"), padx=12, pady=9).pack(side="left", padx=5)
+        tk.Button(buttons, text="Inspecter le script", command=self.inspect_selected_script,
+                  font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Ouvrir le dossier", command=self.open_selected_app_folder,
                   font=("Arial", 10), padx=12, pady=9).pack(side="left", padx=5)
         tk.Button(buttons, text="Restaurer une sauvegarde", command=self.restore_selected_app,
@@ -1015,6 +1017,66 @@ class RaspberryStore:
         text_area.configure(state="disabled")
         tk.Button(window, text="Fermer", command=window.destroy,
                   font=("Arial", 10), padx=18, pady=8).pack(pady=(0, 12))
+
+    def inspect_selected_script(self):
+        """Affiche le contenu d'un script shell géré, sans jamais l'exécuter."""
+        selection = self.apps_list.curselection()
+        if not selection:
+            messagebox.showinfo("Inspection", "Sélectionne une application.")
+            return
+        folder, app_id, display_name = self.installed_app_entries[selection[0]]
+        try:
+            safe_folder = folder.resolve(strict=True)
+            if safe_folder.parent != APPS.resolve() or safe_folder == APPS.resolve():
+                raise ValueError("Le dossier n'est pas une application gérée autorisée.")
+            metadata_file = safe_folder / "application.json"
+            metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+            if not isinstance(metadata, dict) or metadata.get("kind") != "shell":
+                messagebox.showinfo(
+                    "Inspection des scripts",
+                    "L'application sélectionnée n'est pas un script shell géré.")
+                return
+            filename = metadata.get("filename")
+            if not isinstance(filename, str) or not filename or Path(filename).name != filename:
+                raise ValueError("Le nom du fichier du script est invalide.")
+            script = (safe_folder / filename).resolve(strict=True)
+            if script.parent != safe_folder or not script.is_file():
+                raise ValueError("Le script n'est pas un fichier direct du dossier géré.")
+            if script.stat().st_size > 256 * 1024:
+                raise ValueError("Le script dépasse la limite d'inspection de 256 Kio.")
+            content = script.read_text(encoding="utf-8")
+        except (OSError, ValueError, UnicodeError, json.JSONDecodeError) as error:
+            messagebox.showerror("Inspection impossible", str(error))
+            return
+
+        window = tk.Toplevel(self.root)
+        window.title("Inspection du script — " + display_name)
+        window.geometry("820x600")
+        window.minsize(580, 380)
+        window.transient(self.root)
+        header = tk.Frame(window, bg="#fff4e5")
+        header.pack(fill="x")
+        tk.Label(
+            header,
+            text="Lecture seule — ce script ne sera pas exécuté.",
+            bg="#fff4e5", fg="#7a4300",
+            font=("Arial", 10, "bold"), padx=12, pady=9).pack(anchor="w")
+        tk.Label(
+            window, text=str(script), fg="#555555",
+            font=("Arial", 9), anchor="w").pack(fill="x", padx=12, pady=6)
+        body = tk.Frame(window)
+        body.pack(fill="both", expand=True, padx=12, pady=6)
+        area = tk.Text(body, wrap="none", font=("Monospace", 10), padx=8, pady=8)
+        ybar = tk.Scrollbar(body, orient="vertical", command=area.yview)
+        xbar = tk.Scrollbar(window, orient="horizontal", command=area.xview)
+        area.configure(yscrollcommand=ybar.set, xscrollcommand=xbar.set)
+        area.pack(side="left", fill="both", expand=True)
+        ybar.pack(side="right", fill="y")
+        xbar.pack(fill="x", padx=12)
+        area.insert("1.0", content)
+        area.configure(state="disabled")
+        tk.Button(window, text="Fermer", command=window.destroy,
+                  padx=18, pady=7).pack(pady=10)
 
     def open_selected_app_folder(self):
         selection = self.apps_list.curselection()
