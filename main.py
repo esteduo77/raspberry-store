@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
+from catalog_intelligence import system_profile, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
@@ -4569,8 +4569,10 @@ Categories=Utility;
         apps = list(self.recommended_apps)
         def worker():
             results = []
+            profile = system_profile()
             for name, description, kind, target, logo in apps:
                 result = audit_app(name, kind, target)
+                result["system_profile"] = profile
                 if kind == "apt":
                     result["installed"] = is_apt_installed(target)
                 elif kind == "flatpak":
@@ -4594,6 +4596,8 @@ Categories=Utility;
                 self.compatibility_status.config(
                     text=f"Analyse terminée : {counts['repo']} disponibles selon les dépôts, "
                          f"{counts['unknown']} non vérifiées, {counts['incompatible']} incompatibles. "
+                         f" Système : {profile.get('os_name', 'Linux')} · "
+                         f"architecture : {profile.get('architecture', 'inconnue')}. "
                          "La présence dans APT ne prouve pas que l'application se lance correctement.")
             try:
                 self.root.after(0, finish)
