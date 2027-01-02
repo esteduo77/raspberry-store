@@ -8,11 +8,14 @@ import re
 import shutil
 import subprocess
 import time
+import uuid
 from pathlib import Path
 
 STATE_DIR = Path.home() / ".local" / "share" / "raspberry-store"
 HISTORY_FILE = STATE_DIR / "history.json"
 ICON_AUDIT_FILE = STATE_DIR / "icon-audit.json"
+OPERATION_LOG_DIR = STATE_DIR / "operation-logs"
+MAX_OPERATION_LOG_BYTES = 128 * 1024
 
 
 def _run(args, timeout=20):
@@ -216,8 +219,8 @@ OPERATIONS_FILE = STATE_DIR / "operations.jsonl"
 
 
 def record_operation(name, action, status, detail="", *, app_id="", source="",
-                     exit_code=None, duration_ms=None):
-    """Ajoute une opération au journal local, avec contexte facultatif rétrocompatible."""
+                     exit_code=None, duration_ms=None, stdout="", stderr=""):
+    """Ajoute une opération et, si fourni, un journal stdout/stderr borné."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     entry = {
         "timestamp": int(time.time()), "name": str(name)[:160],
@@ -232,8 +235,18 @@ def record_operation(name, action, status, detail="", *, app_id="", source="",
         entry["exit_code"] = int(exit_code)
     if duration_ms is not None:
         entry["duration_ms"] = max(0, int(duration_ms))
+    if stdout or stderr:
+        OPERATION_LOG_DIR.mkdir(parents=True, exist_ok=True)
+        log_name = uuid.uuid4().hex + ".log"
+        log_path = OPERATION_LOG_DIR / log_name
+        content = ("=== SORTIE STANDARD ===\\n" + str(stdout) +
+                   "\\n\\n=== ERREURS ===\\n" + str(stderr))
+        encoded = content.encode("utf-8", "replace")[:MAX_OPERATION_LOG_BYTES]
+        log_path.write_bytes(encoded)
+        entry["log_file"] = log_name
+        entry["log_truncated"] = len(content.encode("utf-8", "replace")) > MAX_OPERATION_LOG_BYTES
     with OPERATIONS_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\\n")
 
 
 def read_operations(limit=100):
