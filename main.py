@@ -28,6 +28,7 @@ from catalog_intelligence import audit_app, installed_version, record_install, r
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
+from signed_catalog import merge_verified_catalog, verify_signed_catalog_bundle
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -2767,6 +2768,9 @@ Categories=Utility;
         tk.Button(batch_row, text="Vérifier catalogue",
                   command=self.validate_local_community_catalog, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Importer catalogue signé",
+                  command=self.import_signed_community_catalog, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         tk.Button(batch_row, text="Exporter modèle",
                   command=self.export_community_template, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
@@ -2945,6 +2949,65 @@ Categories=Utility;
             messagebox.showinfo("Catalogue communautaire", summary)
         except Exception as error:
             messagebox.showerror("Import impossible", str(error))
+
+    def import_signed_community_catalog(self):
+        """Importe un catalogue distant uniquement après vérification Ed25519."""
+        bundle_name = filedialog.askopenfilename(
+            title="Choisir le paquet de catalogue signé",
+            filetypes=[("Paquet JSON signé", "*.json"), ("Tous les fichiers", "*.*")],
+            parent=self.root)
+        if not bundle_name:
+            return
+        if not messagebox.askokcancel(
+                "Clé publique de confiance",
+                "La clé publique doit provenir d'une source indépendante et fiable, "
+                "pas du même téléchargement que le catalogue. Continuer ?",
+                parent=self.root):
+            return
+        key_name = filedialog.askopenfilename(
+            title="Choisir la clé publique Ed25519 de confiance",
+            filetypes=[("Clés PEM", "*.pem *.pub"), ("Tous les fichiers", "*.*")],
+            parent=self.root)
+        if not key_name:
+            return
+        try:
+            bundle_path = Path(bundle_name)
+            if bundle_path.stat().st_size > 1024 * 1024:
+                raise ValueError("Le paquet signé dépasse 1 Mo.")
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            current_version = 0
+            if COMMUNITY_CATALOG.is_file():
+                local = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+                if isinstance(local, dict):
+                    current_version = local.get("signed_catalog_version", 0)
+            verified = verify_signed_catalog_bundle(
+                bundle, key_name, minimum_version=current_version)
+            if not messagebox.askyesno(
+                    "Catalogue authentifié",
+                    f"Signature Ed25519 valide.\nVersion : {verified['catalog_version']}\n"
+                    f"Fiches : {verified['valid_count']}\n\n"
+                    "Ajouter les fiches au catalogue local ?",
+                    parent=self.root):
+                return
+            added = merge_verified_catalog(COMMUNITY_CATALOG, verified)
+            self.recommended_apps = [
+                item for item in self.recommended_apps
+                if item[0].casefold() not in getattr(self, "community_catalog_ids", set())]
+            self.load_community_catalog()
+            self.recommended_card_entries.clear()
+            self.recommended_card_widgets.clear()
+            self._recommended_build_index = 0
+            for child in self.recommended_cards.winfo_children():
+                child.destroy()
+            self.filter_recommended_apps()
+            self.build_recommended_cards_batch()
+            messagebox.showinfo(
+                "Catalogue signé importé",
+                f"{added} nouvelle(s) fiche(s) ajoutée(s).\n"
+                f"Version authentifiée enregistrée : {verified['catalog_version']}",
+                parent=self.root)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            messagebox.showerror("Import signé impossible", str(error), parent=self.root)
 
     def create_community_app(self):
         """Assistant guidé pour ajouter une fiche sûre au catalogue local."""
