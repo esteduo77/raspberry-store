@@ -24,7 +24,7 @@ Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps
 |---|---|---|
 | Vérifier automatiquement les mises à jour de Raspberry Store au démarrage | Partiel | Fiabiliser le contrôle, afficher une notification et proposer une mise à jour explicite |
 | File d'opérations | Présent | Ajouter une vraie file persistante, résultats individuels et reprise après fermeture |
-| Journaux détaillés d'installation | Partiel | Conserver stdout/stderr par opération, avec ouverture depuis la fiche de l'application |
+| Journaux détaillés d'installation | Partiel (journal APT et vue détaillée) | Étendre la capture stdout/stderr à Flatpak, ZIP, AppImage et désinstallation |
 | Afficher les scripts d'installation/désinstallation | Partiel | Ajouter une inspection lisible des commandes et fichiers utilisés, sans exécuter de script à l'ouverture |
 | Modifier une entrée du catalogue | Absent | Éditeur de métadonnées local avec validation et retour arrière |
 | Assistant de création d'application | Partiel | Assistant guidé pour créer une entrée catalogue et un paquet d'installation déclaratif |
@@ -111,3 +111,10 @@ Le diagnostic signale les contraintes incompatibles. Lorsque les contraintes dé
 Dans l'onglet de diagnostic, le bouton « Analyser un binaire ELF » permet de choisir un fichier et d'examiner son en-tête et ses entrées `DT_NEEDED`. Raspberry Store utilise `readelf` puis compare les bibliothèques demandées au cache de `ldconfig -p`. Le binaire n'est jamais exécuté et `ldd` n'est pas utilisé.
 
 Le résultat distingue les bibliothèques trouvées, celles absentes du cache et les analyses impossibles. Une absence du cache est un indice, pas une preuve absolue : une bibliothèque peut être fournie dans le dossier de l'application ou chargée dynamiquement à l'exécution. L'analyse ne remplace donc pas un test de lancement en environnement contrôlé.
+
+
+### Journaux détaillés des opérations
+
+Le journal local peut maintenant conserver les sorties standard et d'erreur d'une opération dans un fichier séparé limité à 128 Kio. Les métadonnées (application, action, statut, code de sortie et durée) restent dans l'historique JSONL. L'interface du journal permet de sélectionner une opération et d'ouvrir ses détails.
+
+La première intégration complète concerne l'installation APT depuis les fiches recommandées : les sorties de la commande sont capturées et enregistrées. Les autres installateurs seront raccordés progressivement ; les anciennes opérations ne disposent pas rétroactivement de leurs sorties.
