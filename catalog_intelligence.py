@@ -130,23 +130,47 @@ def read_icon_audit():
 OPERATIONS_FILE = STATE_DIR / "operations.jsonl"
 
 
-def record_operation(name, action, status, detail=""):
-    """Journal local des opérations du Store sans conserver de données personnelles."""
+def record_operation(name, action, status, detail="", *, app_id="", source="",
+                     exit_code=None, duration_ms=None):
+    """Ajoute une opération au journal local, avec contexte facultatif rétrocompatible."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     entry = {
-        "timestamp": int(time.time()), "name": str(name),
-        "action": str(action), "status": str(status), "detail": str(detail)[:500]
+        "timestamp": int(time.time()), "name": str(name)[:160],
+        "action": str(action)[:40], "status": str(status)[:40],
+        "detail": str(detail)[:500]
     }
+    if app_id:
+        entry["app_id"] = str(app_id)[:160]
+    if source:
+        entry["source"] = str(source)[:80]
+    if exit_code is not None:
+        entry["exit_code"] = int(exit_code)
+    if duration_ms is not None:
+        entry["duration_ms"] = max(0, int(duration_ms))
     with OPERATIONS_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        stream.write(json.dumps(entry, ensure_ascii=False) + "\\n")
 
 
 def read_operations(limit=100):
-    try:
-        lines = OPERATIONS_FILE.read_text(encoding="utf-8").splitlines()[-limit:]
-        return [json.loads(line) for line in lines if line.strip()]
-    except Exception:
+    """Lit les dernières opérations valides sans perdre le journal si une ligne est corrompue."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         return []
+    limit = min(limit, 1000)
+    try:
+        lines = OPERATIONS_FILE.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    entries = []
+    for line in lines[-limit:]:
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(item, dict):
+            entries.append(item)
+    return entries
 
 
 def is_apt_installed(package):
