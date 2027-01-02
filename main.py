@@ -3504,7 +3504,7 @@ Categories=Utility;
             if item.get("duration_ms") is not None:
                 detail.append("Durée : " + str(item["duration_ms"]) + " ms")
             log_name = item.get("log_file", "")
-            if isinstance(log_name, str) and re.fullmatch(r"[a-f0-9]{32}\\.log", log_name):
+            if isinstance(log_name, str) and re.fullmatch(r"[a-f0-9]{32}\.log", log_name):
                 log_path = OPERATION_LOG_DIR / log_name
                 try:
                     if log_path.is_file() and log_path.stat().st_size <= 128 * 1024:
@@ -3519,7 +3519,7 @@ Categories=Utility;
             area = tk.Text(window, wrap="word", font=("Arial", 9),
                            bg="#f5f6f8", relief="flat", padx=10, pady=8)
             area.pack(fill="both", expand=True, padx=12, pady=12)
-            area.insert("1.0", "\\n".join(detail))
+            area.insert("1.0", "\n".join(detail))
             area.config(state="disabled")
         table.bind("<Double-1>", lambda _event: show_detail())
         actions = tk.Frame(dialog, bg="white")
