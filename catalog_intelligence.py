@@ -314,7 +314,7 @@ def inspect_elf_dependencies(path, *, readelf="readelf", ldconfig="ldconfig"):
             result.update(label="Fichier trop volumineux", detail="Limite d'analyse : 256 Mio.")
             return result
         with target.open("rb") as stream:
-            if stream.read(4) != b"\\x7fELF":
+            if stream.read(4) != bytes([127]) + b"ELF":
                 result.update(status="not-elf", label="Pas un binaire ELF",
                               detail="Le fichier n'a pas la signature ELF.")
                 return result
@@ -343,7 +343,7 @@ def inspect_elf_dependencies(path, *, readelf="readelf", ldconfig="ldconfig"):
     for line in dynamic.splitlines():
         if "(NEEDED)" not in line:
             continue
-        match = re.search(r"Shared library: \\[([^\\]]+)\\]", line)
+        match = re.search(r"Shared library: \[([^\]]+)\]", line)
         if match and match.group(1) not in needed:
             needed.append(match.group(1))
     result["needed"] = needed
@@ -353,7 +353,7 @@ def inspect_elf_dependencies(path, *, readelf="readelf", ldconfig="ldconfig"):
         code, cache, _ = _run([ldconfig, "-p"], timeout=12)
         if code == 0:
             for line in cache.splitlines():
-                match = re.match(r"\\s*(\\S+)\\s+\\(", line)
+                match = re.match(r"\s*(\S+)\s+\(", line)
                 if match:
                     available.add(match.group(1))
     missing = [library for library in needed if library not in available]
