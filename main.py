@@ -4803,10 +4803,22 @@ Categories=Utility;
                                        "Désinstaller cette application Flatpak pour cet utilisateur ?"):
                 return
             try:
-                result = subprocess.run(["flatpak", "uninstall", "--user", "-y", target],
-                                        check=False, timeout=900)
+                started = time.monotonic()
+                result = subprocess.run(
+                    ["flatpak", "uninstall", "--user", "-y", target],
+                    capture_output=True, text=True, check=False, timeout=900)
+                record_operation(
+                    name, "uninstall",
+                    "success" if result.returncode == 0 else "failed",
+                    "Désinstallation Flatpak terminée." if result.returncode == 0
+                    else "La désinstallation Flatpak a échoué ou a été annulée.",
+                    source="flatpak", exit_code=result.returncode,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    stdout=result.stdout, stderr=result.stderr)
                 if result.returncode != 0:
-                    raise RuntimeError("La désinstallation Flatpak a échoué ou a été annulée.")
+                    raise RuntimeError(
+                        (result.stderr or result.stdout or
+                         "La désinstallation Flatpak a échoué ou a été annulée.")[-1800:])
                 filename = "raspberry-store-" + logo + ".desktop"
                 for folder in (DESKTOP, Path.home() / ".local" / "share" / "applications"):
                     (folder / filename).unlink(missing_ok=True)
