@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.error
 import webbrowser
 
-from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
+from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates\nfrom install_queue_storage import load_install_queue, save_install_queue
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -32,7 +32,7 @@ APPS = BASE / "applications"
 ICONS = BASE / "icones"
 BACKUPS = BASE / "sauvegardes"
 COMMUNITY_CATALOG = BASE / "catalogue-communautaire.json"
-SETTINGS_FILE = BASE / "settings.json"
+SETTINGS_FILE = BASE / "settings.json"\nINSTALL_QUEUE_FILE = BASE / "install-queue.json"
 DEFAULT_SETTINGS = {
     "desktop_notifications": True,
     "check_github_updates_when_opening": True,
@@ -3036,6 +3036,20 @@ Categories=Utility;
         scrollbar.config(command=listing.yview)
         for index, name, kind in installable:
             listing.insert(tk.END, f"{name}  •  {kind}")
+        # Les opérations en attente sont présélectionnées après un redémarrage,
+        # mais aucune installation ne démarre sans clic explicite.
+        try:
+            saved_queue = load_install_queue(INSTALL_QUEUE_FILE)
+            pending_keys = {(item["name"].casefold(), item["kind"], item["target"])
+                            for item in saved_queue if item["status"] == "pending"}
+            for position, app_index in enumerate(installable):
+                app = self.recommended_apps[app_index[0]]
+                if (app[0].casefold(), app[2], str(app[3])) in pending_keys:
+                    listing.select_set(position)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            messagebox.showwarning("File sauvegardée indisponible",
+                                   "La file précédente n'a pas pu être chargée : " + str(error),
+                                   parent=dialog)
         progress = tk.Label(dialog, text="Aucune application sélectionnée.",
                             bg="white", fg="#666666", font=("Arial", 9))
         progress.pack(anchor="w", padx=18, pady=8)
@@ -3057,6 +3071,13 @@ Categories=Utility;
                                        "Chaque installateur pourra demander une confirmation supplémentaire.",
                                        parent=dialog):
                 return
+            self._active_persistent_install_queue = []
+            for app_index in queue_items:
+                app = self.recommended_apps[app_index]
+                self._active_persistent_install_queue.append({
+                    "name": app[0], "kind": app[2], "target": str(app[3]),
+                    "status": "pending", "updated_at": int(time.time())})
+            save_install_queue(self._active_persistent_install_queue, INSTALL_QUEUE_FILE)
             listing.config(state="disabled")
             self._install_queue_cancelled = False
             bar.config(maximum=len(queue_items), value=0)
@@ -3086,13 +3107,24 @@ Categories=Utility;
         name = self.recommended_apps[index][0]
         progress.config(text=f"Opération {position + 1}/{len(queue_items)} : {name}")
         record_operation(name, "install_queue", "started", f"position {position + 1}/{len(queue_items)}")
+        if position < len(getattr(self, "_active_persistent_install_queue", [])):
+            self._active_persistent_install_queue[position]["status"] = "running"
+            self._active_persistent_install_queue[position]["updated_at"] = int(time.time())
+            save_install_queue(self._active_persistent_install_queue, INSTALL_QUEUE_FILE)
         try:
             self.install_recommended(index)
             record_operation(name, "install_queue", "processed",
                              "L'installateur s'est terminé; vérifier son message de résultat.")
+            if position < len(self._active_persistent_install_queue):
+                self._active_persistent_install_queue[position]["status"] = "completed"
         except Exception as error:
             record_operation(name, "install_queue", "error", str(error))
+            if position < len(getattr(self, "_active_persistent_install_queue", [])):
+                self._active_persistent_install_queue[position]["status"] = "failed"
             messagebox.showerror("Erreur d'installation", name + " : " + str(error), parent=dialog)
+        if position < len(getattr(self, "_active_persistent_install_queue", [])):
+            self._active_persistent_install_queue[position]["updated_at"] = int(time.time())
+            save_install_queue(self._active_persistent_install_queue, INSTALL_QUEUE_FILE)
         bar.config(value=position + 1)
         self.root.after(150, lambda: self._run_install_queue(
             queue_items, position + 1, dialog, progress, bar))
