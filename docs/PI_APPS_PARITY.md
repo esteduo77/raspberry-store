@@ -124,3 +124,8 @@ Les installations APT et Flatpak depuis les fiches recommandées enregistrent le
 ### Inspection en lecture seule des scripts shell
 
 Dans « Mes applications installées », le bouton « Inspecter le script » affiche le contenu d'un script shell ajouté localement par Raspberry Store. L'inspection vérifie le type déclaré dans les métadonnées, le nom de fichier, l'emplacement réel dans le dossier géré et limite la taille à 256 Kio. Le contenu est affiché en lecture seule ; l'ouverture de l'inspecteur ne lance aucune commande et ne modifie pas le script. Les scripts d'installation de paquets et les désinstallateurs déclaratifs ne sont pas encore tous exposés dans cet inspecteur.
+
+
+### Aperçu avant désinstallation
+
+Avant de supprimer une application gérée, Raspberry Store affiche un aperçu de son dossier : nombre d'éléments, taille totale des fichiers ordinaires, liste limitée des chemins et raccourcis du bureau concernés. La suppression ne commence qu'après confirmation explicite. Les dépendances applicatives déclarées continuent de bloquer la suppression lorsqu'elles sont encore utilisées. Cet aperçu concerne les fichiers gérés par Raspberry Store ; il ne prétend pas inventorier les données externes ni les effets secondaires d'un programme de désinstallation tiers.
