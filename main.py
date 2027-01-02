@@ -4858,6 +4858,10 @@ Categories=Utility;
         skipped = []
         errors = []
         for name, kind, target, logo, result_info in selected:
+            started = time.monotonic()
+            stdout = ""
+            stderr = ""
+            exit_code = None
             try:
                 if kind == "apt":
                     uninstall_apt(target)
@@ -4865,8 +4869,10 @@ Categories=Utility;
                     result = subprocess.run(
                         ["flatpak", "uninstall", "--user", "-y", target],
                         capture_output=True, text=True, check=False, timeout=900)
+                    stdout, stderr, exit_code = result.stdout, result.stderr, result.returncode
                     if result.returncode != 0:
-                        raise RuntimeError(result.stderr.strip() or "La désinstallation Flatpak a échoué.")
+                        raise RuntimeError(
+                            (result.stderr or "La désinstallation Flatpak a échoué.")[-1800:])
                 elif kind in ("webapp", "google_webapp"):
                     slug = re.sub(r"[^a-z0-9-]+", "-", logo.lower()).strip("-")
                     filename = "raspberry-store-" + slug + ".desktop"
@@ -4875,10 +4881,18 @@ Categories=Utility;
                 else:
                     skipped.append(name + " (retrait automatique non disponible)")
                     continue
-                record_operation(name, "uninstall", "processed", "La commande de retrait s’est terminée sans erreur signalée.")
+                record_operation(
+                    name, "uninstall", "success", "Retrait terminé.",
+                    source=kind, exit_code=exit_code,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    stdout=stdout, stderr=stderr)
                 completed.append(name)
             except Exception as error:
-                record_operation(name, "uninstall", "error", str(error))
+                record_operation(
+                    name, "uninstall", "failed", str(error), source=kind,
+                    exit_code=exit_code,
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    stdout=stdout, stderr=stderr or str(error))
                 errors.append(name + " : " + str(error))
         self.refresh_compatibility()
         summary = f"{len(completed)} élément(s) retiré(s)."
