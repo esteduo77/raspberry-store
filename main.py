@@ -26,7 +26,7 @@ import webbrowser
 
 from catalog_intelligence import audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
-from community_catalog import add_community_app, update_community_app_metadata
+from community_catalog import (add_community_app, update_community_app_metadata,\n                               validate_community_app, validate_community_catalog)
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -2763,6 +2763,9 @@ Categories=Utility;
         tk.Button(batch_row, text="Modifier catégories",
                   command=self.edit_community_metadata, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Vérifier catalogue",
+                  command=self.validate_local_community_catalog, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         tk.Button(batch_row, text="Exporter modèle",
                   command=self.export_community_template, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
@@ -2879,8 +2882,11 @@ Categories=Utility;
             if not isinstance(data, dict) or data.get("schema_version") != 1:
                 raise ValueError("Le fichier n'utilise pas le format Raspberry Store v1.")
             incoming = data.get("apps")
-            if not isinstance(incoming, list) or not incoming or len(incoming) > 200:
-                raise ValueError("Le catalogue doit contenir entre 1 et 200 applications.")
+            report = validate_community_catalog(data)
+            if report["errors"]:
+                raise ValueError("Catalogue invalide :\\n- " + "\\n- ".join(report["errors"][:12]))
+            if not incoming:
+                raise ValueError("Le catalogue doit contenir au moins une application.")
             current = []
             if COMMUNITY_CATALOG.exists():
                 old = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
@@ -2914,8 +2920,7 @@ Categories=Utility;
                 key = (name.casefold(), kind, target.casefold())
                 if key not in seen:
                     seen.add(key)
-                    added.append({"name": name.strip(), "description": description.strip(),
-                                  "kind": kind, "target": target, "logo": logo})
+                    added.append(validate_community_app(item))
             if len(current) + len(added) > 200:
                 raise ValueError("Le catalogue local ne peut pas dépasser 200 entrées communautaires.")
             COMMUNITY_CATALOG.write_text(
@@ -3002,6 +3007,34 @@ Categories=Utility;
                 parent=self.root)
         except (OSError, ValueError, json.JSONDecodeError) as error:
             messagebox.showerror("Fiche non ajoutée", str(error), parent=self.root)
+
+    def validate_local_community_catalog(self):
+        """Affiche un diagnostic sans modifier le catalogue."""
+        if not COMMUNITY_CATALOG.is_file():
+            messagebox.showinfo("Vérification du catalogue",
+                                "Aucun catalogue communautaire local à vérifier.", parent=self.root)
+            return
+        try:
+            if COMMUNITY_CATALOG.stat().st_size > 1024 * 1024:
+                raise ValueError("Le catalogue dépasse la limite de 1 Mo.")
+            data = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+            report = validate_community_catalog(data)
+            lines = [f"Fiches valides : {report['valid_count']} / {report.get('total', 0)}"]
+            if report["errors"]:
+                lines.append("\\nERREURS :")
+                lines.extend("• " + item for item in report["errors"][:15])
+                if len(report["errors"]) > 15:
+                    lines.append(f"… et {len(report['errors']) - 15} autre(s) erreur(s).")
+            if report["warnings"]:
+                lines.append("\\nAVERTISSEMENTS :")
+                lines.extend("• " + item for item in report["warnings"][:10])
+                if len(report["warnings"]) > 10:
+                    lines.append(f"… et {len(report['warnings']) - 10} autre(s) avertissement(s).")
+            if not report["errors"] and not report["warnings"]:
+                lines.append("\\nAucun problème détecté.")
+            messagebox.showinfo("Résultat de la vérification", "\\n".join(lines), parent=self.root)
+        except (OSError, json.JSONDecodeError, ValueError) as error:
+            messagebox.showerror("Vérification impossible", str(error), parent=self.root)
 
     def edit_community_metadata(self):
         """Éditeur des catégories et descriptions des applications communautaires."""
