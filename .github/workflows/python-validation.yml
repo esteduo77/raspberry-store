@@ -12,6 +12,6 @@ jobs:
         with:
           python-version: "3.x"
       - name: Compile application modules
-        run: python -m py_compile main.py catalog_intelligence.py windows_apps.py
+        run: python -m py_compile main.py catalog_intelligence.py windows_apps.py createur_apps.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
