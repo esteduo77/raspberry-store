@@ -1,0 +1,71 @@
+# Feuille de route — parité fonctionnelle avec Pi-Apps
+
+Objectif : intégrer dans Raspberry Store les fonctionnalités utiles de Pi-Apps sans reprendre son code, sans supprimer les fonctions déjà présentes et en privilégiant la compatibilité Raspberry Pi OS ARM64.
+
+## Audit initial
+
+### Déjà présent dans Raspberry Store
+
+- Recherche et filtrage du catalogue.
+- Catégories recommandées et fiches de détails.
+- Installation de paquets APT et Flatpak, applications web, ZIP, AppImage, Python et scripts.
+- Détection de l'architecture et contrôles de compatibilité du catalogue.
+- Import/export d'un catalogue communautaire JSON local.
+- File d'installation groupée avec arrêt après l'opération en cours.
+- Historique local des opérations et historique d'installation.
+- Désinstallation des applications gérées, sauvegardes et restauration.
+- Vérification des mises à jour APT, Flatpak et GitHub, avec rollback pour certains types.
+- Gestion des icônes, recommandations matérielles et support Wine/Box64 conditionnel.
+- Vérification SHA-256 pour les téléchargements qui déclarent un condensat.
+
+## Fonctionnalités Pi-Apps à compléter ou améliorer
+
+| Fonctionnalité | État Raspberry Store | Travail prévu |
+|---|---|---|
+| Vérifier automatiquement les mises à jour de Raspberry Store au démarrage | Partiel | Fiabiliser le contrôle, afficher une notification et proposer une mise à jour explicite |
+| File d'opérations | Présent | Ajouter une vraie file persistante, résultats individuels et reprise après fermeture |
+| Journaux détaillés d'installation | Partiel | Conserver stdout/stderr par opération, avec ouverture depuis la fiche de l'application |
+| Afficher les scripts d'installation/désinstallation | Partiel | Ajouter une inspection lisible des commandes et fichiers utilisés, sans exécuter de script à l'ouverture |
+| Modifier une entrée du catalogue | Absent | Éditeur de métadonnées local avec validation et retour arrière |
+| Assistant de création d'application | Partiel | Assistant guidé pour créer une entrée catalogue et un paquet d'installation déclaratif |
+| Importer une application tierce | Partiel | Import de manifeste/paquet avec aperçu, contrôles et validation avant ajout |
+| Changer la catégorie d'une application | Partiel | Catégories éditables localement, sans modifier le catalogue distant |
+| Paramètres dédiés | Partiel | Page de préférences : notifications, sources, dossiers, comportement et confidentialité |
+| Contrôle des applications avant publication | Partiel | Vérifier architecture, liens, empreintes, manifeste, dépendances et champs obligatoires |
+| Catalogue communautaire partagé | Partiel | Préparer un format versionné et une source distante signée/contrôlée, sans faire confiance aux contributions par défaut |
+| Support multi-distributions et multi-architectures | Partiel | Détecter précisément OS, version, architecture et marquer chaque application compatible/inconnue/incompatible |
+
+## Ordre de réalisation
+
+### Phase 1 — Outils de gestion et de diagnostic
+1. Journaux complets par application et par opération.
+2. Fiche d'application enrichie : source, architecture, dépendances, fichiers installés, commandes et statut.
+3. Paramètres centralisés et notifications de mise à jour.
+4. File d'opérations persistante avec annulation sûre.
+
+### Phase 2 — Outils de création et de contribution
+1. Assistant de création d'application.
+2. Import guidé de manifeste/paquet tiers.
+3. Éditeur de métadonnées et de catégories.
+4. Validateur de catalogue avant export ou publication.
+
+### Phase 3 — Catalogue et compatibilité
+1. Catalogue communautaire distant avec versionnement, signature ou empreintes vérifiées.
+2. Badges de compatibilité Raspberry Pi / ARM / OS / version.
+3. Détection statique des bibliothèques ELF manquantes sans exécuter les binaires inconnus.
+4. Sources supplémentaires sûres et mises à jour contrôlées.
+
+## Règles de sécurité et de non-régression
+
+- Ne jamais exécuter automatiquement un script importé ou un binaire inconnu.
+- Afficher les commandes et les changements système prévus avant confirmation.
+- Ne pas ajouter de dépôt APT tiers automatiquement.
+- Ne jamais poursuivre une opération APT si la simulation prévoit des suppressions non acceptées.
+- Vérifier les téléchargements par HTTPS et empreinte quand une empreinte fiable est fournie.
+- Isoler les environnements Python.
+- Garder les applications existantes, les sauvegardes, les raccourcis et les mécanismes de désinstallation fonctionnels.
+- Ajouter des tests automatisés pour chaque nouvelle fonction et exécuter la CI avant de déclarer une étape terminée.
+
+## Référence
+
+Audit basé sur les fonctions décrites dans le README et l'interface du projet Pi-Apps (Botspot/pi-apps), comparées au code actuel de Raspberry Store. Il s'agit d'une feuille de route fonctionnelle, pas d'une promesse de compatibilité universelle.
