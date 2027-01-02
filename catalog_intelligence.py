@@ -27,6 +27,91 @@ def system_architecture():
     return out if code == 0 and out else platform.machine()
 
 
+
+def read_os_release(path="/etc/os-release"):
+    """Lit les champs utiles de os-release sans exécuter le fichier."""
+    values = {}
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return values
+    for line in lines:
+        if not line or line.lstrip().startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key not in {"ID", "ID_LIKE", "VERSION_ID", "PRETTY_NAME"}:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        values[key] = value[:200]
+    return values
+
+
+def system_profile(os_release_path="/etc/os-release"):
+    """Retourne le profil local OS/architecture, sans modifier le système."""
+    return {
+        "architecture": system_architecture(),
+        "machine": platform.machine(),
+        "os_id": read_os_release(os_release_path).get("ID", "").lower(),
+        "os_like": read_os_release(os_release_path).get("ID_LIKE", "").lower().split(),
+        "os_version": read_os_release(os_release_path).get("VERSION_ID", ""),
+        "os_name": read_os_release(os_release_path).get("PRETTY_NAME", "Linux (non identifié)"),
+    }
+
+
+def _numeric_version(value):
+    if not isinstance(value, str) or not value:
+        return None
+    import re
+    match = re.match(r"^([0-9]+(?:\\.[0-9]+)*)", value)
+    return tuple(int(part) for part in match.group(1).split(".")) if match else None
+
+
+def assess_declared_compatibility(metadata, profile):
+    """Évalue uniquement les contraintes explicitement déclarées dans une fiche."""
+    if not isinstance(metadata, dict) or not isinstance(profile, dict):
+        return {"status": "unknown", "label": "Compatibilité non déclarée",
+                "detail": "Métadonnées ou profil système indisponible."}
+    reasons = []
+    architectures = metadata.get("supported_architectures")
+    if architectures is not None:
+        if not isinstance(architectures, list) or not all(
+                isinstance(item, str) for item in architectures):
+            return {"status": "unknown", "label": "Compatibilité non vérifiée",
+                    "detail": "Liste d'architectures déclarées invalide."}
+        if architectures and profile.get("architecture") not in architectures:
+            reasons.append("architecture requise : " + ", ".join(architectures))
+    os_ids = metadata.get("supported_os")
+    if os_ids is not None:
+        if not isinstance(os_ids, list) or not all(isinstance(item, str) for item in os_ids):
+            return {"status": "unknown", "label": "Compatibilité non vérifiée",
+                    "detail": "Liste de systèmes déclarés invalide."}
+        accepted = {item.lower() for item in os_ids}
+        actual = {str(profile.get("os_id", "")).lower()}
+        actual.update(str(item).lower() for item in profile.get("os_like", []))
+        if accepted and not accepted.intersection(actual):
+            reasons.append("système requis : " + ", ".join(os_ids))
+    minimum = metadata.get("min_os_version")
+    if minimum is not None:
+        required = _numeric_version(minimum)
+        actual = _numeric_version(profile.get("os_version", ""))
+        if required is None or actual is None:
+            return {"status": "unknown", "label": "Version OS non vérifiée",
+                    "detail": "Impossible de comparer la version minimale déclarée."}
+        width = max(len(required), len(actual))
+        if required + (0,) * (width - len(required)) > actual + (0,) * (width - len(actual)):
+            reasons.append("version OS minimale requise : " + str(minimum))
+    if reasons:
+        return {"status": "incompatible", "label": "Contraintes non satisfaites",
+                "detail": "; ".join(reasons)}
+    if any(key in metadata for key in ("supported_architectures", "supported_os", "min_os_version")):
+        return {"status": "declared-compatible", "label": "Contraintes déclarées satisfaites",
+                "detail": "Architecture et exigences OS déclarées compatibles; lancement non testé."}
+    return {"status": "unknown", "label": "Compatibilité non déclarée",
+            "detail": "La fiche ne déclare pas de contraintes d'architecture ou d'OS."}
+
+
 def audit_app(name, kind, target):
     arch = system_architecture()
     if kind == "apt":
