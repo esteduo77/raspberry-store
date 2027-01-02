@@ -64,8 +64,7 @@ def system_profile(os_release_path="/etc/os-release"):
 def _numeric_version(value):
     if not isinstance(value, str) or not value:
         return None
-    import re
-    match = re.match(r"^([0-9]+(?:\\.[0-9]+)*)", value)
+    match = re.match(r"^([0-9]+(?:\.[0-9]+)*)", value)
     return tuple(int(part) for part in match.group(1).split(".")) if match else None
 
 
