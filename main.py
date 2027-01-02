@@ -28,7 +28,7 @@ from catalog_intelligence import audit_app, installed_version, record_install, r
 from install_queue_storage import load_install_queue, save_install_queue
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
-from signed_catalog import merge_verified_catalog, verify_signed_catalog_bundle
+from signed_catalog import (download_signed_catalog_bundle, merge_verified_catalog,\n                            verify_signed_catalog_bundle)
 
 # On conserve ce dossier pour ne pas casser les installations existantes.
 BASE = Path.home() / "Motamii-Installer"
@@ -2771,6 +2771,9 @@ Categories=Utility;
         tk.Button(batch_row, text="Importer catalogue signé",
                   command=self.import_signed_community_catalog, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
+        tk.Button(batch_row, text="Synchroniser catalogue distant",
+                  command=self.sync_remote_community_catalog, font=("Arial", 9),
+                  padx=10, pady=7).pack(side="left", padx=(6, 0))
         tk.Button(batch_row, text="Exporter modèle",
                   command=self.export_community_template, font=("Arial", 9),
                   padx=10, pady=7).pack(side="left", padx=(6, 0))
@@ -3008,6 +3011,60 @@ Categories=Utility;
                 parent=self.root)
         except (OSError, ValueError, json.JSONDecodeError) as error:
             messagebox.showerror("Import signé impossible", str(error), parent=self.root)
+
+    def sync_remote_community_catalog(self):
+        """Télécharge puis authentifie un catalogue distant configuré par l'utilisateur."""
+        url = simpledialog.askstring(
+            "Catalogue communautaire distant",
+            "Adresse HTTPS du fichier JSON signé :",
+            parent=self.root)
+        if url is None:
+            return
+        key_name = filedialog.askopenfilename(
+            title="Choisir la clé publique Ed25519 de confiance (canal indépendant)",
+            filetypes=[("Clés publiques PEM", "*.pem *.pub"), ("Tous les fichiers", "*.*")],
+            parent=self.root)
+        if not key_name:
+            return
+        try:
+            bundle = download_signed_catalog_bundle(url.strip())
+            current_version = 0
+            if COMMUNITY_CATALOG.is_file():
+                local = json.loads(COMMUNITY_CATALOG.read_text(encoding="utf-8"))
+                if isinstance(local, dict):
+                    value = local.get("signed_catalog_version", 0)
+                    if isinstance(value, int) and not isinstance(value, bool):
+                        current_version = value
+            verified = verify_signed_catalog_bundle(
+                bundle, key_name, minimum_version=current_version)
+            if not messagebox.askyesno(
+                    "Catalogue distant authentifié",
+                    f"Signature Ed25519 valide.\\nVersion : {verified['catalog_version']}\\n"
+                    f"Fiches vérifiées : {verified['valid_count']}\\n"
+                    f"Avertissements : {len(verified['warnings'])}\\n\\n"
+                    "Ajouter les nouvelles fiches au catalogue local ?",
+                    parent=self.root):
+                return
+            added = merge_verified_catalog(COMMUNITY_CATALOG, verified)
+            self.recommended_apps = [
+                item for item in self.recommended_apps
+                if item[0].casefold() not in getattr(self, "community_catalog_ids", set())]
+            self.load_community_catalog()
+            self.recommended_card_entries.clear()
+            self.recommended_card_widgets.clear()
+            self._recommended_build_index = 0
+            for child in self.recommended_cards.winfo_children():
+                child.destroy()
+            self.filter_recommended_apps()
+            self.build_recommended_cards_batch()
+            messagebox.showinfo(
+                "Synchronisation terminée",
+                f"{added} nouvelle(s) application(s) ajoutée(s).\\n"
+                f"Version distante acceptée : {verified['catalog_version']}",
+                parent=self.root)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            messagebox.showerror("Synchronisation impossible", str(error),
+                                 parent=self.root)
 
     def create_community_app(self):
         """Assistant guidé pour ajouter une fiche sûre au catalogue local."""
