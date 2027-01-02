@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from community_catalog import add_community_app, update_community_app_metadata, validate_community_app
+from community_catalog import (add_community_app, update_community_app_metadata,\n                               validate_community_app, validate_community_catalog)
 
 
 class CommunityCatalogTests(unittest.TestCase):
@@ -75,6 +75,32 @@ class CommunityCatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 update_community_app_metadata(path, "Firefox", "x" * 61)
 
+
+
+    def test_catalog_validator_reports_duplicate_entries(self):
+        item = self.valid_app()
+        report = validate_community_catalog({"schema_version": 1, "apps": [item, item]})
+        self.assertFalse(report["valid"])
+        self.assertTrue(any("doublon" in error for error in report["errors"]))
+
+    def test_catalog_validator_rejects_invalid_optional_metadata(self):
+        item = self.valid_app(category="Outils", homepage="http://example.org")
+        report = validate_community_catalog({"schema_version": 1, "apps": [item]})
+        self.assertFalse(report["valid"])
+        self.assertTrue(any("homepage" in error for error in report["errors"]))
+
+    def test_catalog_validator_warns_about_unknown_fields(self):
+        item = self.valid_app(extra_field="ignored")
+        report = validate_community_catalog({"schema_version": 1, "apps": [item]})
+        self.assertTrue(report["valid"])
+        self.assertTrue(report["warnings"])
+
+    def test_validated_optional_metadata_is_preserved(self):
+        item = self.valid_app(category="Navigateurs", tags=["internet"],
+                              homepage="https://example.org/")
+        result = validate_community_app(item)
+        self.assertEqual(result["category"], "Navigateurs")
+        self.assertEqual(result["tags"], ["internet"])
 
 if __name__ == "__main__":
     unittest.main()
