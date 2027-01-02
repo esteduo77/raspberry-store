@@ -142,7 +142,7 @@ class CatalogIntelligenceTests(unittest.TestCase):
             candidate.write_bytes(bytes([127]) + b"ELF" + bytes(32))
             run.side_effect = [
                 (0, "Machine: AArch64", ""),
-                (0, " 0x00000001 (NEEDED) Shared library: [libc.so.6]\\n"
+                (0, " 0x00000001 (NEEDED) Shared library: [libc.so.6]\n"
                     " 0x00000001 (NEEDED) Shared library: [libmissing.so.1]", ""),
                 (0, "  libc.so.6 (libc6,AArch64) => /lib/libc.so.6", "")
             ]
