@@ -1445,6 +1445,7 @@ Categories=Utility;
             return
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
+        operation_started = time.monotonic()
         try:
             destination.mkdir(parents=True)
             target = destination / source.name
@@ -1463,13 +1464,15 @@ Categories=Utility;
             command = f'"{target}"'
             selected_icon = self.choose_application_icon(name, source.parent, destination)
             self.create_file_shortcut(name, destination, app_id, command, icon=selected_icon)
+            record_operation(name, "install", "success", "AppImage installé.", app_id=app_id, source="appimage", exit_code=0, duration_ms=int((time.monotonic() - operation_started) * 1000))
             self.install_status.config(text="AppImage ajouté : " + name, fg="#16833b")
             messagebox.showinfo(
                 "Raspberry Store",
                 "L'AppImage est installé et son empreinte SHA-256 est enregistrée.\n"
                 "L'architecture ELF a été contrôlée, mais le fonctionnement réel "
                 "dépend aussi des bibliothèques et du système.")
-        except Exception:
+        except Exception as error:
+            record_operation(name, "install", "failed", str(error), app_id=app_id, source="appimage", duration_ms=int((time.monotonic() - operation_started) * 1000), stderr=str(error))
             shutil.rmtree(destination, ignore_errors=True)
             (DESKTOP / f"Raspberry-Store-{app_id}.desktop").unlink(missing_ok=True)
             raise
@@ -1614,6 +1617,7 @@ Categories=Utility;
         """Installe un ZIP contenant une application Python ou un binaire Linux ARM64."""
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
+        operation_started = time.monotonic()
         try:
             with zipfile.ZipFile(source, "r") as archive:
                 files = archive.infolist()
@@ -1733,14 +1737,17 @@ Categories=Utility;
                     "Le programme ne sera lancé qu'après un clic sur son raccourci. "
                     "Vérifie que la source du ZIP est fiable avant de l'ouvrir.")
             self.refresh_icons()
+            record_operation(name, "install", "success", "Archive installée et raccourci créé.", app_id=app_id, source="zip", exit_code=0, duration_ms=int((time.monotonic() - operation_started) * 1000))
             return app_id
-        except Exception:
+        except Exception as error:
+            record_operation(name, "install", "failed", str(error), app_id=app_id, source="zip", duration_ms=int((time.monotonic() - operation_started) * 1000), stderr=str(error))
             shutil.rmtree(destination, ignore_errors=True)
             raise
 
     def install_zip_archive(self, source, name, github_info=None, quiet=False):
         app_id = uuid.uuid4().hex[:12]
         destination = APPS / app_id
+        operation_started = time.monotonic()
         try:
             manifest_data = {}
             manifest_icon = None
@@ -1886,7 +1893,8 @@ Categories=Utility;
                             f"Point d'entrée : {chosen_entry}\n\n"
                             "La version native est privilégiée. Vérifie la provenance du ZIP avant de lancer le programme.")
                     self.refresh_icons()
-                    return app_id
+                    record_operation(name, "install", "success", "Archive installée et raccourci créé.", app_id=app_id, source="zip", exit_code=0, duration_ms=int((time.monotonic() - operation_started) * 1000))
+            return app_id
 
                 # Si plusieurs index.html existent, prendre celui situé le moins profondément.
                 min_depth = min(len(path.parts) for path in index_candidates)
@@ -2082,7 +2090,8 @@ Categories=Utility;
                     + detail_text + "\n\nSon raccourci est sur le bureau.")
             self.refresh_icons()
             return app_id
-        except Exception:
+        except Exception as error:
+            record_operation(name, "install", "failed", str(error), app_id=app_id, source="zip", duration_ms=int((time.monotonic() - operation_started) * 1000), stderr=str(error))
             shutil.rmtree(destination, ignore_errors=True)
             raise
 
