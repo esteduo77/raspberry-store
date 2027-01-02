@@ -27,6 +27,7 @@ import webbrowser
 from catalog_intelligence import system_profile, assess_declared_compatibility, inspect_elf_dependencies, audit_app, installed_version, record_install, read_history, uninstall_apt, rollback_apt, record_icon_audit, check_icon_file, read_icon_audit, record_operation, read_operations, OPERATION_LOG_DIR, is_apt_installed, is_flatpak_installed, tracked_apt_updates
 from install_queue_storage import load_install_queue, save_install_queue
 from uninstall_preview import build_uninstall_preview
+from createur_apps import interface as open_application_workshop
 from community_catalog import (add_community_app, update_community_app_metadata,
                                validate_community_app, validate_community_catalog)
 from signed_catalog import (download_signed_catalog_bundle, merge_verified_catalog,
@@ -407,6 +408,7 @@ class RaspberryStore:
             ("↓", "Mises à\njour", "updates"),
             ("✓", "Diagnostic\nPi 4", "compatibility"),
             ("⚙", "Paramètres", "settings"),
+            ("🧰", "Atelier\nd’applications", "workshop"),
         ]
         for symbol, label, key in self.nav_items:
             button = tk.Button(sidebar, text=symbol + "\n" + label,
@@ -429,6 +431,7 @@ class RaspberryStore:
         self.apps_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.compatibility_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         self.settings_tab = tk.Frame(self.page_area, bg="#f5f6f8")
+        self.workshop_tab = tk.Frame(self.page_area, bg="#f5f6f8")
         # Les pages secondaires sont construites uniquement à leur première ouverture.
         # Cela évite de scanner les applications et les icônes avant l'affichage de la fenêtre.
         self._pages_built = set()
@@ -461,6 +464,7 @@ class RaspberryStore:
             "updates": (self.updates_tab, "Mises à jour"),
             "compatibility": (self.compatibility_tab, "Diagnostic Pi 4"),
             "settings": (self.settings_tab, "Paramètres"),
+            "workshop": (self.workshop_tab, "Atelier d’applications"),
         }
         if key not in pages:
             return
@@ -473,6 +477,7 @@ class RaspberryStore:
                 "updates": self.build_updates_tab,
                 "compatibility": self.build_compatibility_tab,
                 "settings": self.build_settings_tab,
+                "workshop": self.build_workshop_tab,
             }
             builder = builders.get(key)
             if builder:
@@ -489,6 +494,36 @@ class RaspberryStore:
             active = nav_key == key
             button.config(bg="#fff1f2" if active else "white",
                           fg="#e52535" if active else "#555b66")
+
+    def build_workshop_tab(self):
+        page = self.workshop_tab
+        self.title(page, "Atelier d’applications")
+        panel = tk.Frame(page, bg="white", highlightbackground="#e7e8eb",
+                         highlightthickness=1)
+        panel.pack(fill="x", padx=24, pady=18)
+        tk.Label(panel, text="Adapte et prépare des applications pour Raspberry Pi",
+                 bg="white", fg="#202124", font=("Arial", 15, "bold")).pack(
+                     anchor="w", padx=18, pady=(18, 8))
+        tk.Label(
+            panel,
+            text="Analyse des fichiers, dossiers et archives ; détection des applications "
+                 "Python, web, Linux et Windows ; préparation d’un paquet ZIP à installer "
+                 "ensuite avec le système habituel de Raspberry Store.",
+            bg="white", fg="#555555", font=("Arial", 10), wraplength=680,
+            justify="left").pack(anchor="w", padx=18, pady=(0, 14))
+        tk.Label(
+            panel,
+            text="L’atelier ne remplace aucun installateur du Store. Il ne lance pas "
+                 "automatiquement les fichiers importés. Les adaptations ne garantissent "
+                 "pas que chaque application sera compatible.",
+            bg="white", fg="#777777", font=("Arial", 9), wraplength=680,
+            justify="left").pack(anchor="w", padx=18, pady=(0, 16))
+        tk.Button(
+            panel, text="Ouvrir l’atelier d’applications",
+            command=lambda: open_application_workshop(self.root),
+            bg="#e52535", fg="white", relief="flat",
+            font=("Arial", 11, "bold"), padx=18, pady=11).pack(
+                anchor="w", padx=18, pady=(0, 18))
 
     def build_settings_tab(self):
         page = self.settings_tab
@@ -587,6 +622,19 @@ class RaspberryStore:
                             module_data = response.read()
                         if b"def audit_app" not in module_data or b"def rollback_apt" not in module_data:
                             raise RuntimeError("Le module de diagnostic reçu est invalide.")
+                        # Le module de l’atelier est requis par main.py ; le récupérer
+                        # avant de remplacer le programme évite un import manquant.
+                        adapter_url = "https://raw.githubusercontent.com/esteduo77/raspberry-store/main/createur_apps.py"
+                        adapter_request = urllib.request.Request(
+                            adapter_url, headers={"User-Agent": "Raspberry-Store"})
+                        with urllib.request.urlopen(adapter_request, timeout=45) as response:
+                            adapter_data = response.read()
+                        if b"def analyser(" not in adapter_data or b"def creer(" not in adapter_data:
+                            raise RuntimeError("Le module de l’atelier reçu est invalide.")
+                        adapter_file = local_file.with_name("createur_apps.py")
+                        adapter_temp = adapter_file.with_name(adapter_file.name + ".update.tmp")
+                        adapter_temp.write_bytes(adapter_data)
+                        adapter_temp.replace(adapter_file)
                         module_file = local_file.with_name("catalog_intelligence.py")
                         module_temp = module_file.with_name(module_file.name + ".update.tmp")
                         module_temp.write_bytes(module_data)
