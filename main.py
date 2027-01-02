@@ -1545,11 +1545,14 @@ Categories=Utility;
             "N'exécute que des scripts dont tu comprends la provenance.")
 
     def prepare_python_environment(self, app_folder, quiet=False):
-        """Crée un environnement isolé et installe un requirements.txt accepté."""
+        """Crée un environnement isolé et journalise la préparation Python."""
         app_folder = Path(app_folder)
         requirements = app_folder / "requirements.txt"
         venv = app_folder / ".venv"
         python = venv / "bin" / "python"
+        operation_started = time.monotonic()
+        stdout_parts = []
+        stderr_parts = []
         if requirements.is_file():
             if requirements.stat().st_size > 1024 * 1024:
                 raise ValueError("requirements.txt dépasse 1 Mo.")
@@ -1563,14 +1566,42 @@ Categories=Utility;
                     parent=self.root):
                 raise RuntimeError("Installation annulée : dépendances non acceptées.")
         try:
-            subprocess.run(["python3", "-m", "venv", str(venv)], check=True, timeout=180, capture_output=True, text=True)
+            result = subprocess.run(
+                ["python3", "-m", "venv", str(venv)], check=True,
+                timeout=180, capture_output=True, text=True)
+            stdout_parts.append(result.stdout or "")
+            stderr_parts.append(result.stderr or "")
             if requirements.is_file():
-                subprocess.run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "-r", str(requirements)], check=True, timeout=900, capture_output=True, text=True)
+                result = subprocess.run(
+                    [str(python), "-m", "pip", "install", "--disable-pip-version-check",
+                     "--no-input", "-r", str(requirements)],
+                    check=True, timeout=900, capture_output=True, text=True)
+                stdout_parts.append(result.stdout or "")
+                stderr_parts.append(result.stderr or "")
         except subprocess.CalledProcessError as error:
+            stdout_parts.append(error.stdout or "")
+            stderr_parts.append(error.stderr or "")
             detail = (error.stderr or error.stdout or str(error))[-1800:]
+            record_operation(
+                app_folder.name, "prepare-python", "failed", detail,
+                source="python", exit_code=error.returncode,
+                duration_ms=int((time.monotonic() - operation_started) * 1000),
+                stdout="\\n".join(stdout_parts), stderr="\\n".join(stderr_parts))
             raise RuntimeError("Préparation de l'environnement Python impossible : " + detail)
         except (OSError, subprocess.TimeoutExpired) as error:
+            stderr_parts.append(str(error))
+            record_operation(
+                app_folder.name, "prepare-python", "failed", str(error),
+                source="python",
+                duration_ms=int((time.monotonic() - operation_started) * 1000),
+                stdout="\\n".join(stdout_parts), stderr="\\n".join(stderr_parts))
             raise RuntimeError("Impossible de préparer l'environnement Python : " + str(error))
+        record_operation(
+            app_folder.name, "prepare-python", "success",
+            "Environnement virtuel Python préparé.", source="python",
+            exit_code=0,
+            duration_ms=int((time.monotonic() - operation_started) * 1000),
+            stdout="\\n".join(stdout_parts), stderr="\\n".join(stderr_parts))
         return python
     def install_declared_apt_dependencies(self, dependencies, quiet=False):
         """Installe des dépendances APT nommées après simulation non destructive."""
