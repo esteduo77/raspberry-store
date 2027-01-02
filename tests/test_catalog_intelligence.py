@@ -180,5 +180,43 @@ class CatalogIntelligenceTests(unittest.TestCase):
             self.assertIn("readelf", result["detail"])
 
 
+    def test_record_operation_writes_bounded_stdout_and_stderr_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            operations = root / "operations.jsonl"
+            logs = root / "operation-logs"
+            with patch.object(ci, "STATE_DIR", root), \
+                 patch.object(ci, "OPERATIONS_FILE", operations), \
+                 patch.object(ci, "OPERATION_LOG_DIR", logs):
+                ci.record_operation(
+                    "Demo", "install", "failed", "Erreur",
+                    app_id="demo.app", source="apt", exit_code=1,
+                    duration_ms=125, stdout="sortie test", stderr="erreur test")
+                entries = ci.read_operations()
+            self.assertEqual(len(entries), 1)
+            entry = entries[0]
+            self.assertEqual(entry["app_id"], "demo.app")
+            self.assertEqual(entry["source"], "apt")
+            self.assertEqual(entry["exit_code"], 1)
+            self.assertEqual(entry["duration_ms"], 125)
+            log_path = logs / entry["log_file"]
+            content = log_path.read_text(encoding="utf-8")
+            self.assertIn("sortie test", content)
+            self.assertIn("erreur test", content)
+
+    def test_record_operation_truncates_large_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.object(ci, "STATE_DIR", root), \
+                 patch.object(ci, "OPERATIONS_FILE", root / "operations.jsonl"), \
+                 patch.object(ci, "OPERATION_LOG_DIR", root / "operation-logs"):
+                ci.record_operation("Demo", "install", "failed", stdout="x" * 200000)
+                entry = ci.read_operations()[0]
+            self.assertTrue(entry["log_truncated"])
+            self.assertLessEqual(
+                (root / "operation-logs" / entry["log_file"]).stat().st_size,
+                ci.MAX_OPERATION_LOG_BYTES)
+
+
 if __name__ == "__main__":
     unittest.main()
