@@ -236,6 +236,13 @@ else:
 
 
 def create_package(sources, name=None, output_dir="."):
+    if len(sources) == 1:
+        source = Path(sources[0]).expanduser().resolve()
+        archive_name = source.name.lower()
+        if source.is_file() and archive_name.endswith((".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2")):
+            with tempfile.TemporaryDirectory(prefix="raspberry-workshop-") as temporary:
+                extract_archive(source, temporary)
+                return create_package([temporary], name or source.stem, output_dir)
     files = collect_files(sources)
     app_name = clean_name(name or Path(sources[0]).stem)
     remarks = []
@@ -256,7 +263,9 @@ def create_package(sources, name=None, output_dir="."):
         raise ValueError("Aucun lanceur Python principal détecté. Nomme-le main.py, app.py ou run.py.")
     else:
         raise ValueError("Aucun programme reconnu. Fournis un projet Python, web, Linux, Windows ou C/C++.")
-    content.update(files)
+    # Les sources sont isolées dans fichiers/ pour ne jamais écraser le lanceur généré.
+    content.update({"fichiers/" + relative: value for relative, value in files.items()})
+    program_path = "fichiers/" + program
     if mode == "python":
         known, unknown = python_dependencies(files)
         if "requirements.txt" not in files and known:
@@ -275,8 +284,11 @@ def create_package(sources, name=None, output_dir="."):
     if mode in ("native", "box64") or mode.startswith("qemu-"):
         manifest["architecture_mode"] = mode
     manifest["kind"] = "python" if mode == "python" else "webapp" if mode == "web" else "adapted"
-    manifest["entrypoint"] = program
-    content["main.py"] = _launcher({"program": program, "mode": mode, "sources": c_sources})
+    manifest["entrypoint"] = program_path
+    content["main.py"] = _launcher({
+        "program": program_path, "mode": mode,
+        "sources": ["fichiers/" + item for item in c_sources],
+    })
     content["manifest.json"] = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
     output = Path(output_dir).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
